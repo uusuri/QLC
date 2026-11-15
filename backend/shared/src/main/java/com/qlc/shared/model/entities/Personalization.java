@@ -4,11 +4,15 @@ import com.qlc.shared.model.enums.PersonalizationType;
 
 import lombok.AllArgsConstructor;
 
-@AllArgsConstructor 
+@AllArgsConstructor
 public class Personalization {
     private final PersonalizationType type;
     private final String contentType;
     private final byte[] contentData;
+
+    public PersonalizationType getPersonalizationType() {
+        return type;
+    }
 
     public String getContentType() {
         return contentType;
