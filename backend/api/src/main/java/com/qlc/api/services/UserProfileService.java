@@ -18,7 +18,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Public projections deliberately never load email, Telegram, passwords or submitted code. */
+/**
+ * Public projections deliberately never load email, Telegram, passwords or
+ * submitted code.
+ */
 @Service
 @Transactional(readOnly = true)
 public class UserProfileService {
@@ -33,7 +36,8 @@ public class UserProfileService {
     this.jdbc = jdbc;
     this.experience = experience;
     this.friends = friends;
-    // Existing submissions store LocalDateTime, i.e. the JVM's local wall-clock time, not an instant.
+    // Existing submissions store LocalDateTime, i.e. the JVM's local wall-clock
+    // time, not an instant.
     this.storageZone = storageZone.isBlank() ? ZoneId.systemDefault() : ZoneId.of(storageZone);
   }
 
@@ -67,15 +71,16 @@ public class UserProfileService {
     LocalDateTime start = from.atStartOfDay(ACTIVITY_ZONE).withZoneSameInstant(storageZone).toLocalDateTime();
     LocalDateTime end = to.plusDays(1).atStartOfDay(ACTIVITY_ZONE).withZoneSameInstant(storageZone).toLocalDateTime();
     var counts = new HashMap<LocalDate, Long>();
-    // Filter by indexed raw timestamps; group in SQL rather than loading every submission into Java.
+    // Filter by indexed raw timestamps; group in SQL rather than loading every
+    // submission into Java.
     jdbc.query("""
         SELECT CAST(TO_CHAR((created_at AT TIME ZONE ?) AT TIME ZONE ?, 'YYYY-MM-DD') AS DATE) AS activity_date,
                COUNT(*) AS attempts
         FROM submissions WHERE user_id = ? AND created_at >= ? AND created_at < ?
         GROUP BY activity_date ORDER BY activity_date
         """, row -> {
-          counts.put(row.getObject("activity_date", LocalDate.class), row.getLong("attempts"));
-        }, storageZone.getId(), ACTIVITY_ZONE.getId(), account.id(), start, end);
+      counts.put(row.getObject("activity_date", LocalDate.class), row.getLong("attempts"));
+    }, storageZone.getId(), ACTIVITY_ZONE.getId(), account.id(), start, end);
     var days = new ArrayList<ActivityDay>(365);
     long total = 0;
     for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
@@ -104,18 +109,19 @@ public class UserProfileService {
         WHERE s.user_id = ? AND s.created_at >= ? AND s.created_at < ?
         ORDER BY s.created_at DESC, s.id DESC LIMIT 21 OFFSET ?
         """, (row, number) -> new DailySubmission(row.getObject("id", java.util.UUID.class), row.getLong("task_id"),
-            row.getLong("lesson_id"), row.getString("lesson_name"), row.getString("task_type"),
-            row.getString("language"), row.getString("status"), row.getString("verdict"),
-            row.getObject("execution_time", Long.class), row.getObject("memory_used", Long.class),
-            row.getObject("created_at", LocalDateTime.class).atZone(storageZone)
-                .withZoneSameInstant(ACTIVITY_ZONE).toOffsetDateTime()),
+        row.getLong("lesson_id"), row.getString("lesson_name"), row.getString("task_type"),
+        row.getString("language"), row.getString("status"), row.getString("verdict"),
+        row.getObject("execution_time", Long.class), row.getObject("memory_used", Long.class),
+        row.getObject("created_at", LocalDateTime.class).atZone(storageZone)
+            .withZoneSameInstant(ACTIVITY_ZONE).toOffsetDateTime()),
         userId, start, end, page * 20);
     return new DailySubmissions(date, page, rows.size() > 20, rows.stream().limit(20).toList());
   }
 
   public List<FriendUser> search(String query, Long viewerId) {
     String prefix = query == null ? "" : query.trim();
-    if (prefix.startsWith("@")) prefix = prefix.substring(1);
+    if (prefix.startsWith("@"))
+      prefix = prefix.substring(1);
     if (prefix.length() < 2 || prefix.length() > 32) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Введите от 2 до 32 символов логина");
     }
@@ -126,7 +132,8 @@ public class UserProfileService {
                (NOT u.private_profile AND EXISTS (SELECT 1 FROM user_avatars a WHERE a.user_id = u.id)) AS has_avatar
         FROM users u WHERE LOWER(u.username) LIKE ? ESCAPE '!' AND u.id <> ?
         ORDER BY LOWER(u.username), u.id LIMIT 20
-        """, (row, number) -> new FriendUser(row.getLong("id"), row.getString("username"), row.getBoolean("has_avatar")),
+        """,
+        (row, number) -> new FriendUser(row.getLong("id"), row.getString("username"), row.getBoolean("has_avatar")),
         escaped + "%", viewerId);
   }
 
@@ -156,19 +163,33 @@ public class UserProfileService {
                EXISTS (SELECT 1 FROM user_avatars a WHERE a.user_id = u.id) AS has_avatar
         FROM users u WHERE u.username = ?
         """, (row, number) -> new Account(row.getLong("id"), row.getString("username"),
-            row.getBoolean("private_profile"), row.getObject("registration_date", LocalDateTime.class),
-            row.getBoolean("has_avatar")), username).stream().findFirst()
+        row.getBoolean("private_profile"), row.getObject("registration_date", LocalDateTime.class),
+        row.getBoolean("has_avatar")), username).stream().findFirst()
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Пользователь не найден"));
   }
 
-  private record Account(Long id, String username, boolean privateProfile, LocalDateTime registeredAt, boolean hasAvatar) {}
+  private record Account(Long id, String username, boolean privateProfile, LocalDateTime registeredAt,
+      boolean hasAvatar) {
+  }
+
   public record Profile(Long id, String username, boolean privateProfile, boolean accessible, boolean hasAvatar,
       LocalDateTime registeredAt, ExperienceSummary experience, Long solvedTasks, Long submissionCount,
-      Long friendCount, FriendService.Relationship relationship) {}
-  public record Privacy(boolean privateProfile) {}
-  public record ActivityDay(LocalDate date, long count) {}
-  public record Activity(LocalDate from, LocalDate to, String timeZone, long totalSubmissions, List<ActivityDay> days) {}
+      Long friendCount, FriendService.Relationship relationship) {
+  }
+
+  public record Privacy(boolean privateProfile) {
+  }
+
+  public record ActivityDay(LocalDate date, long count) {
+  }
+
+  public record Activity(LocalDate from, LocalDate to, String timeZone, long totalSubmissions, List<ActivityDay> days) {
+  }
+
   public record DailySubmission(java.util.UUID id, Long taskId, Long lessonId, String lessonName, String taskType,
-      String language, String status, String verdict, Long executionTime, Long memoryUsed, OffsetDateTime createdAt) {}
-  public record DailySubmissions(LocalDate date, int page, boolean hasNext, List<DailySubmission> items) {}
+      String language, String status, String verdict, Long executionTime, Long memoryUsed, OffsetDateTime createdAt) {
+  }
+
+  public record DailySubmissions(LocalDate date, int page, boolean hasNext, List<DailySubmission> items) {
+  }
 }

@@ -11,7 +11,6 @@ import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Pointcut;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Aspect
@@ -26,12 +25,15 @@ public class ProfilerController {
     timedAnnotationData.put("percentiles", percentiles);
   }
 
-  @Autowired
-  private MonitoringTimedAspect timedAspect;
+  private final MonitoringTimedAspect timedAspect;
 
   private static final MonitoringTimed timed = Javanna.createAnnotation(MonitoringTimed.class, timedAnnotationData);
 
   private static final Logger logger = LoggerFactory.getLogger(ProfilerController.class);
+
+  ProfilerController(MonitoringTimedAspect timedAspect) {
+    this.timedAspect = timedAspect;
+  }
 
   @Pointcut("execution(* com.qlc.controllers..*.*(..))")
   public void controller() {
@@ -39,6 +41,7 @@ public class ProfilerController {
 
   @Around("controller()")
   public Object profile(ProceedingJoinPoint pjp) throws Throwable {
+    logger.hashCode();
     return timedAspect.timeThisMethod(pjp, timed);
   }
 }
