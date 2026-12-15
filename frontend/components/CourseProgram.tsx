@@ -1,98 +1,143 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { getLessonTaskOutlines, formatRussianCountWord } from "../services/api";
+import "./CourseProgram.css";
+import { useMemo, useState, type ReactNode } from "react";
 import { courseLevelTitle, groupCourseModules, taskDifficultyLabel } from "../services/courseLevels";
 import { emptyProgramState, filterCourseProgram, indexCourseProgram, normalizeSearch, parseProgramSnapshot, programStorageKey } from "../services/courseProgram";
-import type { CourseModuleWithLessonsDto, LessonTaskOutlineDto } from "../types";
+import type { CourseModuleWithLessonsDto } from "../types";
+import { useAuth } from "./AuthProvider";
+import { CourseLanguageControl } from "./CourseLanguageControl";
 import { useCourseProgramPosition } from "./useCourseProgramPosition";
+import { useCourseTasks } from "./useCourseTasks";
 
-const countLabel = (count: number) => `${count} ${formatRussianCountWord(count, ["урок", "урока", "уроков"])}`;
-const control = "min-h-11 w-full min-w-0 rounded-sm border border-line bg-ink px-3 text-sm text-paper focus:border-acid";
+type Props = {
+  courseId: number;
+  courseName: string;
+  modules: CourseModuleWithLessonsDto[];
+  canStudy: boolean;
+  multilingual?: boolean;
+  purchase?: ReactNode;
+};
 
-export function CourseProgram({ courseId, modules, canStudy }: { courseId: number; modules: CourseModuleWithLessonsDto[]; canStudy: boolean }) {
+export function CourseProgram({ courseId, courseName, modules, canStudy, multilingual, purchase }: Props) {
+  const { user, loading: authLoading } = useAuth();
   const [saved] = useState(() => {
     try { return parseProgramSnapshot(sessionStorage.getItem(programStorageKey(courseId)), modules); } catch { return null; }
   });
   const [state, setState] = useState(saved?.state ?? emptyProgramState);
-  const [outlines, setOutlines] = useState<Record<number, LessonTaskOutlineDto[]>>({});
-  const [errors, setErrors] = useState<Record<number, string>>({});
+  const [mobileTopicsOpen, setMobileTopicsOpen] = useState(false);
   const indexed = useMemo(() => indexCourseProgram(modules), [modules]);
-  const filtered = useMemo(() => filterCourseProgram(indexed, state), [indexed, state]);
-  const total = indexed.reduce((count, item) => count + item.lessons.length, 0);
-  const shown = filtered.reduce((count, item) => count + item.lessons.length, 0);
+  const filtered = useMemo(() => filterCourseProgram(indexed, state), [indexed, state.query]);
   const searching = Boolean(normalizeSearch(state.query));
-  const forcedOpen = searching;
-  const levels = groupCourseModules(indexed);
-  const outline = state.outline;
-  const currentTasks = outline === null ? undefined : outlines[outline];
-  const currentError = outline === null ? "" : errors[outline] ?? "";
-  useCourseProgramPosition(courseId, state, saved, outline === null || currentTasks !== undefined || Boolean(currentError));
+  const selected = indexed.find(item => item.module.id === state.selectedModule) ?? indexed[0];
+  const shown = searching ? filtered : selected ? [selected] : [];
+  const groups = groupCourseModules(indexed);
+  const visibleLessons = shown.flatMap(item => item.lessons);
+  // Search results stay folded until requested, avoiding hundreds of lesson requests.
+  const isOpen = (id: number) => searching ? state.searchExpanded.includes(id) : !state.collapsedLessons.includes(id);
+  const openLessonIds = visibleLessons.filter(lesson => isOpen(lesson.id)).map(lesson => lesson.id);
+  const tasks = useCourseTasks(openLessonIds, canStudy ? user?.id ?? null : null, !authLoading);
+  useCourseProgramPosition(courseId, state, saved, tasks.ready);
 
-  useEffect(() => {
-    if (outline === null || currentTasks || currentError) return;
-    let active = true;
-    void getLessonTaskOutlines(outline).then(tasks => {
-      if (active) setOutlines(previous => ({ ...previous, [outline]: tasks }));
-    }).catch(() => {
-      if (active) setErrors(previous => ({ ...previous, [outline]: "Не удалось загрузить задачи." }));
+  function search(query: string) {
+    setMobileTopicsOpen(false);
+    setState(previous => ({ ...previous, query, searchExpanded: [] }));
+  }
+
+  function selectModule(id: number) {
+    setState(previous => ({ ...previous, selectedModule: id, query: "", searchExpanded: [] }));
+    setMobileTopicsOpen(false);
+    if (window.scrollY > 120) document.getElementById("curriculum")?.scrollIntoView({ behavior: "instant", block: "start" });
+  }
+
+  function toggleLesson(id: number) {
+    setState(previous => {
+      const field = searching ? "searchExpanded" : "collapsedLessons";
+      return { ...previous, [field]: previous[field].includes(id) ? previous[field].filter(value => value !== id) : [...previous[field], id] };
     });
-    return () => { active = false; };
-  }, [outline, currentTasks, currentError]);
+  }
 
-  function search(query: string) { setState(previous => ({ ...previous, query, outline: null })); }
-  const allExpanded = filtered.length > 0 && filtered.every(item => state.expanded.includes(item.module.id));
+  const navigation = <nav aria-label="Темы курса">
+    {groups.map(group => {
+      const collapsed = state.collapsedLevels.includes(group.level);
+      const label = group.level === null ? "Другие темы" : courseLevelTitle(group.level);
+      return <div className="kit-course-level" key={group.level ?? "other"}>
+        {groups.length > 1 && <button type="button" className="kit-course-level-toggle" aria-expanded={!collapsed}
+          aria-controls={`course-level-${group.level ?? "other"}`}
+          onClick={() => setState(previous => ({ ...previous, collapsedLevels: collapsed
+            ? previous.collapsedLevels.filter(level => level !== group.level) : [...previous.collapsedLevels, group.level] }))}>
+          <span>{label}</span><span aria-hidden="true">{collapsed ? "›" : "⌄"}</span>
+        </button>}
+        {(!collapsed || groups.length === 1) && <ul id={`course-level-${group.level ?? "other"}`}>
+          {group.modules.map(item => <li key={item.module.id}>
+            <button type="button" className="kit-course-topic" aria-current={!searching && selected?.module.id === item.module.id ? "true" : undefined}
+              onClick={() => selectModule(item.module.id)}>{item.module.name}</button>
+          </li>)}
+        </ul>}
+      </div>;
+    })}
+  </nav>;
 
   return <section id="curriculum" className="kit-curriculum" aria-label="Программа курса">
-    {modules.length === 0 ? <p className="py-6 text-muted">Программа курса готовится.</p> : <>
-      <div className="kit-curriculum-tools" role="search" aria-label="Поиск по программе курса">
-        <label className="sr-only" htmlFor={`course-search-${courseId}`}>Найти урок</label>
-        <input id={`course-search-${courseId}`} className={control} type="search" maxLength={200} autoComplete="off"
-          placeholder="Найти урок…"
-          value={state.query} onChange={event => search(event.target.value)} />
-        {searching ? <button type="button" className="min-h-11 min-w-8 shrink-0 text-lg text-muted" aria-label="Очистить поиск" title="Очистить поиск" onClick={() => search("")}>×</button> : <button type="button" className="min-h-11 shrink-0 px-2 text-xs text-muted" onClick={() => setState(previous => ({ ...previous,
-          expanded: allExpanded ? [] : indexed.map(item => item.module.id)
-        }))}>{allExpanded ? "Свернуть модули" : "Раскрыть модули"}</button>}
-      </div>
-      {searching && <p role="status" aria-live="polite" className="py-2 text-xs text-muted">Найдено: {shown} из {total}</p>}
-      {shown === 0 && searching ? <div className="border border-line p-6"><h3 className="font-semibold">Уроки не найдены</h3><p className="mt-2 text-sm text-muted">Попробуйте другое название.</p></div> : groupCourseModules(filtered).map(group => <div key={group.level ?? "other"}>
-        {levels.length > 1 && <h3 className="mb-3 mt-6 text-base text-muted">{group.level === null ? "Другие модули" : courseLevelTitle(group.level)}</h3>}
-        {group.modules.map(item => {
-          const expanded = forcedOpen || state.expanded.includes(item.module.id);
-          const moduleNumber = indexed.findIndex(module => module.module.id === item.module.id) + 1;
-          return <section className="kit-module" key={item.module.id} aria-label={item.module.name}>
-            <button className="kit-program-module" aria-controls={`module-${item.module.id}`} aria-expanded={expanded} disabled={forcedOpen}
-              onClick={() => setState(previous => ({ ...previous, expanded: expanded ? previous.expanded.filter(id => id !== item.module.id) : [...previous.expanded, item.module.id] }))} type="button">
-              <span className="font-mono text-xs text-muted">{String(moduleNumber).padStart(2, "0")}</span>
-              <span className="min-w-0 break-words text-sm font-medium">{item.module.name}</span><span className="whitespace-nowrap text-xs text-muted">{countLabel(item.lessons.length)}</span>
-              <span aria-hidden="true" className="text-xl text-muted">{expanded ? "−" : "+"}</span>
-            </button>
-            {expanded && <div id={`module-${item.module.id}`} className="kit-module-lessons">
-              {item.lessons.length === 0 ? <p className="py-4 text-sm text-muted">Уроки этого модуля скоро появятся.</p> : item.lessons.map(lesson => {
-                const open = outline === lesson.id, tasks = outlines[lesson.id];
-                return <article className={`kit-lesson-row${open ? " is-open" : ""}`} key={lesson.id} id={`program-lesson-${lesson.id}`} data-program-lesson={lesson.id}>
-                  <div className="kit-lesson-line">
-                    <span className="font-mono text-xs text-muted">{String(lesson.number).padStart(3, "0")}</span>
-                    {canStudy ? <Link prefetch={false} href={`/lessons/${lesson.id}`} className="min-w-0 break-words">{lesson.name}</Link> : <span className="min-w-0 break-words">{lesson.name}</span>}
-                    <button className="min-h-11 min-w-11 text-muted" aria-label={`${open ? "Скрыть" : "Показать"} содержание урока «${lesson.name}»`} aria-expanded={open} aria-controls={`lesson-outline-${lesson.id}`} type="button" onClick={() => setState(previous => ({ ...previous, outline: open ? null : lesson.id }))}>{open ? "−" : "+"}</button>
+    <header className="kit-course-heading" id="purchase">
+      <h1>{courseName}</h1>
+      {modules.length > 0 && <div className="kit-course-search" role="search" aria-label="Поиск по программе курса">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+        <label className="sr-only" htmlFor={`course-search-${courseId}`}>Найти тему или урок</label>
+        <input id={`course-search-${courseId}`} type="search" maxLength={200} autoComplete="off"
+          placeholder="Найти тему или урок" value={state.query} onChange={event => search(event.target.value)} />
+        {searching && <button type="button" aria-label="Очистить поиск" onClick={() => search("")}>×</button>}
+      </div>}
+    </header>
+    {purchase && <div className="kit-course-purchase">{purchase}</div>}
+    {modules.length === 0 ? <p className="py-6 text-muted">Программа курса готовится.</p> : <div className="kit-course-workspace">
+      <aside className={`kit-course-sidebar${mobileTopicsOpen ? " is-open" : ""}`}>
+        <button type="button" className="kit-course-mobile-topics" aria-expanded={mobileTopicsOpen} aria-controls="course-topic-list"
+          onClick={() => setMobileTopicsOpen(open => !open)}><span>Темы курса</span><span aria-hidden="true">{mobileTopicsOpen ? "−" : "+"}</span></button>
+        <div id="course-topic-list" className="kit-course-topic-list" data-program-sidebar>{navigation}</div>
+      </aside>
+      <div className="kit-course-content">
+        <div className="kit-course-content-heading">
+          <h2>{searching ? "Результаты поиска" : selected?.module.name}</h2>
+          {multilingual && canStudy && <CourseLanguageControl compact courseId={courseId} />}
+        </div>
+        {searching && <p className="kit-course-search-status" role="status">Найдено: {visibleLessons.length}</p>}
+        {visibleLessons.length === 0 ? <p className="kit-course-empty" role="status">{searching ? "Ничего не найдено. Попробуйте другое название." : "Уроки этой темы скоро появятся."}</p>
+          : <>
+            <div className="kit-course-columns" aria-hidden="true"><span>№</span><span>Задача</span><span>Сложность</span></div>
+            {shown.map(item => <section className="kit-course-module" key={item.module.id} aria-label={item.module.name}>
+              {searching && <h3 className="kit-course-result-topic">{item.module.name}</h3>}
+              {item.lessons.map(lesson => {
+                const open = isOpen(lesson.id);
+                const entry = tasks.get(lesson.id);
+                return <article className="kit-course-lesson" key={lesson.id} id={`program-lesson-${lesson.id}`} data-program-lesson={lesson.id}>
+                  <div className="kit-course-lesson-heading">
+                    <h3><button type="button" aria-expanded={open} aria-controls={`lesson-outline-${lesson.id}`} onClick={() => toggleLesson(lesson.id)}>
+                      <span className="kit-course-caret" aria-hidden="true">{open ? "▾" : "▸"}</span><span>{lesson.name}</span>
+                    </button></h3>
+                    {canStudy && <Link prefetch={false} href={`/lessons/${lesson.id}`} aria-label={`Материал: ${lesson.name}`} className="kit-course-material">Материал</Link>}
                   </div>
-                  {searching && !open && lesson.description && <p className="mb-2 ml-10 line-clamp-2 text-sm text-muted">{lesson.description}</p>}
-                  {open && <div className="kit-outline" id={`lesson-outline-${lesson.id}`}>
-                    {lesson.description && <p className="mb-4">{lesson.description}</p>}
-                    {errors[lesson.id] ? <div role="alert"><p>{errors[lesson.id]}</p><button type="button" className="qlc-text-link min-h-11" onClick={() => setErrors(previous => ({ ...previous, [lesson.id]: "" }))}>Повторить</button></div>
-                      : !tasks ? <p role="status">Загружаем задачи…</p> : tasks.length ? <ol className="kit-program-tasks" aria-label={`Задачи урока «${lesson.name}»`}>{tasks.map((task, index) => <li key={task.id} className="kit-program-task">
-                        <span className="font-medium text-paper">Задача {index + 1}</span><span className="flex items-center gap-3 text-xs"><span>{task.taskType === "CODE" ? "Код" : task.taskType === "TEST" ? "Тест" : "Число"}</span>
-                        <span aria-label={taskDifficultyLabel(task.difficulty ?? 1, item.module.level)} title={taskDifficultyLabel(task.difficulty ?? 1, item.module.level)} className="font-mono text-lg tracking-widest text-acid">{"★".repeat(task.difficulty ?? 1)}{"☆".repeat(3 - (task.difficulty ?? 1))}</span></span>
-                      </li>)}</ol> : <p>Задачи к уроку скоро появятся.</p>}
-                    {!canStudy && <a className="qlc-text-link text-acid" href="#purchase">Открыть доступ к урокам ↑</a>}
+                  {open && <div id={`lesson-outline-${lesson.id}`}>
+                    {entry?.error ? <div className="kit-course-empty" role="alert">{entry.error} <button type="button" className="qlc-text-link text-acid" onClick={() => tasks.retry(lesson.id)}>Повторить</button></div>
+                      : !entry?.tasks ? <div className="kit-course-task-loading" role="status">Загружаем задачи…</div>
+                      : entry.tasks.length ? <ol className="kit-course-tasks" aria-label={`Задачи урока «${lesson.name}»`}>
+                        {entry.tasks.map((task, index) => {
+                          const difficulty = [1, 2, 3].includes(task.difficulty) ? task.difficulty : 1;
+                          const difficultyLabel = taskDifficultyLabel(difficulty, item.module.level);
+                          return <li key={task.id} className="kit-course-task">
+                            <span className="kit-course-task-number" aria-hidden="true">{index + 1}</span>
+                            {canStudy ? <Link prefetch={false} href={`/lessons/${lesson.id}?task=${task.id}`} className="kit-course-task-name">{task.title}</Link> : <span className="kit-course-task-name">{task.title}</span>}
+                            <span className="kit-course-difficulty" aria-label={difficultyLabel} title={difficultyLabel}><span aria-hidden="true">{"★".repeat(difficulty)}<span>{"☆".repeat(3 - difficulty)}</span></span></span>
+                          </li>;
+                        })}
+                      </ol> : <p className="kit-course-empty">В этом уроке только материал.</p>}
                   </div>}
                 </article>;
               })}
-            </div>}
-          </section>;
-        })}
-      </div>)}
-    </>}
+            </section>)}
+          </>}
+      </div>
+    </div>}
   </section>;
 }

@@ -10,6 +10,7 @@ export function useCourseProgramPosition(courseId: number, state: ProgramState, 
   const restored = useRef(!initial);
   const restoring = useRef(Boolean(initial));
   const pending = useRef(initial);
+  const saveRef = useRef<(() => void) | null>(null);
 
   useLayoutEffect(() => {
     if (!restored.current && initial && state !== initial.state) {
@@ -25,6 +26,8 @@ export function useCourseProgramPosition(courseId: number, state: ProgramState, 
       const anchor = saved.anchor && document.getElementById(`program-lesson-${saved.anchor.id}`);
       const top = anchor ? window.scrollY + anchor.getBoundingClientRect().top - saved.anchor!.offset : saved.scrollY;
       window.scrollTo({ top: Math.max(0, top), behavior: "instant" });
+      const sidebar = document.querySelector<HTMLElement>("[data-program-sidebar]");
+      if (sidebar) sidebar.scrollTop = saved.sidebarScrollTop;
     };
     const schedule = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(place); };
     const observer = new ResizeObserver(schedule);
@@ -57,7 +60,8 @@ export function useCourseProgramPosition(courseId: number, state: ProgramState, 
           const bounds = item.getBoundingClientRect();
           return bounds.bottom > 180 && bounds.top < window.innerHeight;
         });
-      const snapshot: ProgramSnapshot = { version: 1, state: stateRef.current, scrollY: window.scrollY,
+      const snapshot: ProgramSnapshot = { version: 2, state: stateRef.current, scrollY: window.scrollY,
+        sidebarScrollTop: document.querySelector<HTMLElement>("[data-program-sidebar]")?.scrollTop ?? 0,
         anchor: row ? { id: Number(row.dataset.programLesson), offset: row.getBoundingClientRect().top } : null };
       try { sessionStorage.setItem(programStorageKey(courseId), JSON.stringify(snapshot)); } catch { /* Navigation still works without storage. */ }
     };
@@ -72,14 +76,18 @@ export function useCourseProgramPosition(courseId: number, state: ProgramState, 
       save(target); leaving = true;
     };
     const pagehide = () => save();
-    window.addEventListener("scroll", scroll, { passive: true });
+    saveRef.current = save;
+    document.addEventListener("scroll", scroll, { passive: true, capture: true });
     window.addEventListener("pagehide", pagehide);
     document.addEventListener("click", click, true);
     return () => {
       save(); window.clearTimeout(timer);
-      window.removeEventListener("scroll", scroll);
+      saveRef.current = null;
+      document.removeEventListener("scroll", scroll, true);
       window.removeEventListener("pagehide", pagehide);
       document.removeEventListener("click", click, true);
     };
   }, [courseId]);
+
+  useEffect(() => { saveRef.current?.(); }, [state]);
 }

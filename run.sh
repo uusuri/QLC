@@ -203,6 +203,16 @@ fi
 run_step kubectl --context="$KUBE_PROFILE" --request-timeout=15s apply -f "$ROOT/kubernetes/$MODE/redis.yaml"
 run_step kubectl --context="$KUBE_PROFILE" -n "$KUBE_NAMESPACE" rollout status statefulset/redis --timeout=180s
 
+# После старта minikube статус StatefulSet может устареть. Раннее подключение
+# к закрытому порту Redis завершает kubectl port-forward.
+printf 'Жду ответа Redis внутри кластера...\n'
+deadline=$((SECONDS + 60))
+until kubectl --context="$KUBE_PROFILE" -n "$KUBE_NAMESPACE" --request-timeout=5s \
+    exec pod/redis-0 -- redis-cli ping 2>/dev/null | grep -qx PONG; do
+  (( SECONDS < deadline )) || die "Redis в $KUBE_NAMESPACE не ответил PONG за 60 секунд"
+  sleep 1
+done
+
 printf 'Открываю Redis port-forward на 127.0.0.1:%s...\n' "$REDIS_PORT"
 kubectl --context="$KUBE_PROFILE" -n "$KUBE_NAMESPACE" port-forward service/redis \
   "$REDIS_PORT:6379" --address=127.0.0.1 &

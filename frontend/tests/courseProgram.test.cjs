@@ -46,19 +46,24 @@ test("unassigned modules remain searchable and unpublished lessons never appear"
   assert.equal(filterCourseProgram(index, { ...emptyProgramState, query: "Секрет" }).length, 0);
 });
 
-test("validates saved navigation, removes deleted IDs and rejects corrupt storage", () => {
-  const snapshot = { version: 1, state: { ...emptyProgramState, query: "Урок", expanded: [1, 33, 999], outline: 297 }, scrollY: 4300, anchor: { id: 297, offset: 300 } };
+test("validates selected module, independent lesson folds and both scroll positions", () => {
+  const snapshot = { version: 2, state: { ...emptyProgramState, query: "Урок", selectedModule: 33,
+    collapsedLessons: [1, 1, 297, 999], searchExpanded: [297, 999], collapsedLevels: [1, 2, 9] },
+    scrollY: 4300, sidebarScrollTop: 600, anchor: { id: 297, offset: 300 } };
   const restored = parseProgramSnapshot(JSON.stringify(snapshot), modules);
-  assert.deepEqual(restored.state.expanded, [1, 33]);
-  assert.equal(restored.state.outline, 297);
+  assert.equal(restored.state.selectedModule, 33);
+  assert.deepEqual(restored.state.collapsedLessons, [1, 297]);
+  assert.deepEqual(restored.state.searchExpanded, [297]);
+  assert.deepEqual(restored.state.collapsedLevels, [1, 2]);
+  assert.equal(restored.sidebarScrollTop, 600);
   assert.deepEqual(restored.anchor, snapshot.anchor);
-  for (const raw of [null, "oops", "{}", JSON.stringify({ ...snapshot, version: 2 }), JSON.stringify({ ...snapshot, scrollY: -1 }), JSON.stringify({ ...snapshot, state: { ...snapshot.state, expanded: null } })]) {
+  for (const raw of [null, "oops", "{}", JSON.stringify({ ...snapshot, version: 1 }),
+    JSON.stringify({ ...snapshot, scrollY: -1 }), JSON.stringify({ ...snapshot, sidebarScrollTop: "500" }),
+    JSON.stringify({ ...snapshot, state: { ...snapshot.state, collapsedLessons: null } })]) {
     assert.equal(parseProgramSnapshot(raw, modules), null);
   }
-  const mismatched = parseProgramSnapshot(JSON.stringify({ ...snapshot, state: { ...snapshot.state, level: "1", moduleId: 33, outline: 999 } }), modules);
-  assert.equal("moduleId" in mismatched.state, false);
-  assert.equal("level" in mismatched.state, false);
-  assert.equal(filterCourseProgram(indexCourseProgram(modules), mismatched.state).flatMap(item => item.lessons).length, 296);
-  assert.equal(mismatched.state.outline, null);
-  assert.equal(parseProgramSnapshot(JSON.stringify(snapshot), []).anchor, null);
+  const removed = parseProgramSnapshot(JSON.stringify(snapshot), []);
+  assert.equal(removed.state.selectedModule, null);
+  assert.deepEqual(removed.state.collapsedLessons, []);
+  assert.equal(removed.anchor, null);
 });

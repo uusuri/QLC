@@ -15,11 +15,12 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { AdaptiveTheory } from "@/components/AdaptiveTheory";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
 import { TaskHints } from "@/components/TaskHints";
+import { getTaskTitle } from "@/services/taskTitle";
 import { taskDifficultyLabel } from "@/services/courseLevels";
 import { Alert, Button, ButtonLink } from "@/components/ui";
 import { getAdminLessons, getLessonLearningView, parseCourseIdFromSlug, getAuthToken, rememberLearningTask } from "@/services/api";
 import { Tabs } from "@/components/ui";
-import type { SubmissionLanguage, AdminLessonDto, LearnerTaskDto, LessonLearningViewDto } from "@/types";
+import type { SubmissionLanguage, AdminLessonDto, LessonLearningViewDto } from "@/types";
 
 const CodeLessonWorkspace = dynamic(() => import("@/components/CodeLessonWorkspace").then(module => module.CodeLessonWorkspace), {
   ssr: false,
@@ -31,16 +32,6 @@ function PracticeContent({ active, children }: { active: boolean; children: Reac
   const [opened, setOpened] = useState(active);
   useEffect(() => { if (active) setOpened(true); }, [active]);
   return active || opened ? children : null;
-}
-
-function getTaskTitle(task: LearnerTaskDto, index: number) {
-  const heading = task.statementMd
-    ?.split("\n")
-    .find((line) => /^#{1,3}\s+/.test(line.trim()))
-    ?.replace(/^#{1,3}\s+/, "")
-    .trim();
-
-  return heading || `Задача ${index + 1}`;
 }
 
 function TaskDifficulty({ value, level }: { value: number; level?: 1 | 2 | 3 | null }) {

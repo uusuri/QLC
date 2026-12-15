@@ -4,12 +4,11 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { CourseLanguageControl } from "@/components/CourseLanguageControl";
 import { AddToCartButton } from "@/components/AddToCartButton";
 import { PageState } from "@/components/PageState";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { Button, ButtonLink } from "@/components/ui";
+import { Button } from "@/components/ui";
 import { CourseProgram } from "@/components/CourseProgram";
 import {
   getAuthToken,
@@ -94,28 +93,16 @@ export default function CoursePage() {
   const courseId = parseCourseIdFromSlug(slug);
 
   return (
-    <div className="kit-shell">
+    <div className="kit-shell kit-course-shell">
       <SiteHeader />
       <main className="kit-page kit-course-page" id="main-content" tabIndex={-1}>
         <Link className="text-sm text-muted hover:text-paper" href="/courses">← Курсы</Link>
-        <header className="kit-course-heading" id="purchase">
-          <div className="min-w-0">
-            <h1>{view.course.name}</h1>
-            {!canStudy && <p className="mt-2 text-sm text-muted">{view.catalogCourse.price.formatted}</p>}
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {view.course.multilingual && canStudy && (
-              <CourseLanguageControl compact key={view.course.id} courseId={view.course.id} />
-            )}
-            {canStudy && view.firstLesson && (
-              <ButtonLink variant="secondary" className="!min-h-10 !px-3 !py-2 !text-sm" href={`/lessons/${view.firstLesson.id}`}>
-                Первый урок →
-              </ButtonLink>
-            )}
-            {!canStudy && courseId !== null && <AddToCartButton courseId={courseId} courseSlug={slug} />}
-          </div>
-        </header>
-        <CourseProgram key={view.course.id} courseId={view.course.id} modules={view.modules} canStudy={canStudy} />
+        <CourseProgram key={view.course.id} courseId={view.course.id} courseName={view.course.name}
+          modules={view.modules} canStudy={canStudy} multilingual={view.course.multilingual}
+          purchase={!canStudy && courseId !== null ? <>
+            <span className="text-sm text-muted">{view.catalogCourse.price.formatted}</span>
+            <AddToCartButton courseId={courseId} courseSlug={slug} />
+          </> : undefined} />
       </main>
       <SiteFooter />
     </div>
