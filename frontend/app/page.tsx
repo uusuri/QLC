@@ -4,8 +4,7 @@ import { HomeContinueLearning } from "@/components/ContinueLearning";
 import { LearningOverviewProvider } from "@/components/LearningOverviewProvider";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
-import { SignedOutOnly } from "@/components/SignedOutOnly";
-import { Alert, ButtonLink } from "@/components/ui";
+import { Alert } from "@/components/ui";
 import { getCourseCatalog } from "@/services/api";
 import type { CourseDto } from "@/types";
 
@@ -22,15 +21,6 @@ export default async function HomePage() {
       <div className="kit-shell">
         <SiteHeader />
         <main className="kit-page" id="main-content" tabIndex={-1}>
-          <p className="qlc-eyebrow text-acid">Обучение / QLC</p>
-          <h1>Программирование через практику</h1>
-          <p className="kit-lead">Короткая теория, задачи и проверка решений. Выберите курс и учитесь в своём темпе.</p>
-          <div className="kit-home-actions">
-            <ButtonLink href="#courses">Выбрать курс →</ButtonLink>
-            <SignedOutOnly>
-              <Link className="qlc-text-link" href="/register">Создать аккаунт →</Link>
-            </SignedOutOnly>
-          </div>
           <HomeContinueLearning />
           <section className="kit-home-courses" id="courses" aria-labelledby="courses-title">
             <div className="kit-program-heading">

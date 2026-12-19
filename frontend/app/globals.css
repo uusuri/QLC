@@ -59,8 +59,8 @@ h1,h2,h3,h4 { font-weight:500; letter-spacing:-.03em; }
 .qlc-eyebrow { font:400 11px/16px "IBM Plex Mono",monospace; text-transform:uppercase; letter-spacing:.03em; }
 .qlc-text-link { display:inline-flex; min-height:44px; align-items:center; justify-content:space-between; gap:20px; font-size:14px; transition:color .15s; }
 .qlc-text-link:hover { color:var(--acid); }
-.kit-home-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px 28px; }
 .kit-home-courses { margin-top:56px; padding-top:48px; border-top:1px solid var(--line); }
+.kit-home-courses:first-child { margin-top:0; padding-top:0; border-top:0; }
 .kit-section-heading { display:flex; flex-wrap:wrap; gap:24px; justify-content:space-between; align-items:end; padding:16px 0 32px; }
 .kit-course-art { display:block; width:100%; height:auto; aspect-ratio:640/300; object-fit:contain; }
 .kit-course-card { border:1px solid var(--line); background:var(--surface); display:flex; flex-direction:column; min-width:0; border-radius:4px; overflow:hidden; }
@@ -290,8 +290,6 @@ h1,h2,h3,h4 { font-weight:500; letter-spacing:-.03em; }
 .kit-logo { color:var(--acid); }
 @media (min-width:1100px) { .kit-course-summary { position:sticky; top:92px; z-index:20; } }
 @media (max-width:767px) {
- .kit-home-actions { align-items:flex-start; flex-direction:column; gap:8px; }
- .kit-home-actions>a:first-child { width:100%; justify-content:space-between; }
  .kit-course-card--home { border-bottom:1px solid var(--line); padding-bottom:24px; }
  .kit-course-card--home .qlc-eyebrow { display:none; }
  .kit-section-heading { padding-top:0; }

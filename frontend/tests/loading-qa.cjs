@@ -112,7 +112,7 @@ const task = { id: 401, lessonId: 301, taskType: "CODE", statementMd: "# Зад�
       const visual = await browser.newContext({ viewport: { width, height: 1000 }, deviceScaleFactor: 1 });
       const home = await visual.newPage();
       await home.goto(base + "/");
-      await home.getByRole("heading", { name: "Программирование через практику", exact: true }).waitFor();
+      await home.getByRole("heading", { name: "Курсы", exact: true }).waitFor();
       assert(await home.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       layoutResults.push({ viewport: width });
       await visual.close();
