@@ -7,7 +7,7 @@ spring:
     locations: classpath:db/migration
 
 app:
-  frontend-url: ${FRONTEND_PUBLIC_URL:http://127.0.0.1:3001}
+  frontend-url: ${FRONTEND_PUBLIC_URL:http://127.0.0.1:3002}
 
 management:
   server:

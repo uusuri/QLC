@@ -1,8 +1,6 @@
 // Run against `npm run build && npm run start -- -p 3100`.
 // API requests are fixtures; this never writes to real accounts or courses.
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const { chromium } = require(process.env.QLC_PLAYWRIGHT_MODULE || "playwright");
 const base = process.env.QLC_QA_URL || "http://127.0.0.1:3100";
 const manifest = require("../.next/react-loadable-manifest.json");
@@ -109,26 +107,18 @@ const task = { id: 401, lessonId: 301, taskType: "CODE", statementMd: "# Зад�
     await deepLink.getByRole("textbox", { name: "Редактор решения задачи", exact: true }).waitFor();
     await direct.close();
 
-    const imageResults = [];
+    const layoutResults = [];
     for (const width of [390, 1440]) {
       const visual = await browser.newContext({ viewport: { width, height: 1000 }, deviceScaleFactor: 1 });
       const home = await visual.newPage();
       await home.goto(base + "/");
-      const hero = home.locator(".kit-hero-art");
-      await hero.evaluate(image => image.decode());
-      const src = await hero.evaluate(image => image.currentSrc);
-      assert(src.includes("/_next/image?"), "Hero must use responsive image optimization");
-      const response = await visual.request.get(src, { headers: { Accept: "image/webp" } });
-      assert.equal(response.status(), 200);
-      assert.match(response.headers()["content-type"], /image\/webp/);
-      const bytes = (await response.body()).length;
-      assert(bytes < fs.statSync(path.join(__dirname, "../public/design/synthetic-art.png")).size * .4);
+      await home.getByRole("heading", { name: "Программирование через практику", exact: true }).waitFor();
       assert(await home.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-      imageResults.push({ viewport: width, bytes, url: src });
+      layoutResults.push({ viewport: width });
       await visual.close();
     }
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ result: "PASS", upfrontEditorRequests: 0, images: imageResults, errors }));
+    console.log(JSON.stringify({ result: "PASS", upfrontEditorRequests: 0, layouts: layoutResults, errors }));
   } finally {
     releaseOutline();
     await browser.close();

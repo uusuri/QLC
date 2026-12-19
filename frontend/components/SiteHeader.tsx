@@ -14,7 +14,6 @@ type SiteHeaderProps = {
 
 const userNavLinks = [
   { href: "/courses", label: "Курсы" },
-  { href: "/#how", label: "Как устроено" },
   { href: "/profile", label: "Моё обучение" },
   { href: "/checkout", label: "Корзина" }
 ];
@@ -24,7 +23,6 @@ const adminNavLink = { href: "/admin/content", label: "Админ" };
 export function SiteHeader({ compact = false }: SiteHeaderProps) {
   const pathname = usePathname();
   const { user } = useAuth();
-  const [activeHash, setActiveHash] = useState("");
   const [mobileOpen, setMobileOpen] = useState(false);
   const navLinks = user?.role === "ROLE_ADMIN" ? [...userNavLinks, adminNavLink] : userNavLinks;
 
@@ -32,33 +30,12 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setMobileOpen(false);
     };
-    const syncLocation = () => {
-      setActiveHash(window.location.hash);
-      setMobileOpen(false);
-    };
-
-    syncLocation();
-    window.addEventListener("hashchange", syncLocation);
     window.addEventListener("keydown", closeOnEscape);
-    window.addEventListener("popstate", syncLocation);
-
-    return () => {
-      window.removeEventListener("hashchange", syncLocation);
-      window.removeEventListener("keydown", closeOnEscape);
-      window.removeEventListener("popstate", syncLocation);
-    };
-  }, [pathname]);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, []);
 
   useEffect(() => {
-    if (pathname !== "/") return;
-    const sections = ["courses", "how"].map((id) => document.getElementById(id)).filter((node): node is HTMLElement => node !== null);
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) setActiveHash(`#${entry.target.id}`);
-      }
-    }, { rootMargin: "-15% 0px -60% 0px" });
-    sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
+    setMobileOpen(false);
   }, [pathname]);
 
   const isLinkActive = (href: string) => {
@@ -66,18 +43,7 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
       return pathname === "/courses" || pathname.startsWith("/courses/") || pathname.startsWith("/lessons/");
     }
 
-    if (href === "/#how") {
-      return pathname === "/" && activeHash === "#how";
-    }
-
     return pathname === href;
-  };
-
-  const handleNavClick = (href: string) => {
-    setMobileOpen(false);
-    if (href.startsWith("/#")) {
-      setActiveHash(href.slice(1));
-    }
   };
 
   return (
@@ -95,7 +61,7 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
 
               return (
                 <Link
-                  aria-current={isActive ? (link.href.startsWith("/#") ? "location" : "page") : undefined}
+                  aria-current={isActive ? "page" : undefined}
                   className={`flex min-h-11 items-center gap-2 px-3 py-2 text-[13px] font-normal transition ${
                     isActive
                       ? "text-acid"
@@ -103,7 +69,7 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
                   }`}
                   href={link.href}
                   key={link.href}
-                  onClick={() => handleNavClick(link.href)}
+                  onClick={() => setMobileOpen(false)}
                 >
                   {link.label}
                 </Link>
@@ -144,7 +110,7 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
 
               return (
                 <Link
-                  aria-current={isActive ? (link.href.startsWith("/#") ? "location" : "page") : undefined}
+                  aria-current={isActive ? "page" : undefined}
                   className={`flex min-h-12 items-center justify-between border border-transparent px-4 text-sm font-semibold transition ${
                     isActive
                       ? "text-acid"
@@ -152,7 +118,7 @@ export function SiteHeader({ compact = false }: SiteHeaderProps) {
                   }`}
                   href={link.href}
                   key={link.href}
-                  onClick={() => handleNavClick(link.href)}
+                  onClick={() => setMobileOpen(false)}
                 >
                   <span>{link.label}</span>
                   <span aria-hidden="true" className="font-mono opacity-55">→</span>

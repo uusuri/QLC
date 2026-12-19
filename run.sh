@@ -47,7 +47,7 @@ BACKEND_PORT="$SPRING_LOCAL_PORT"
 if [[ "$MODE" == dev ]]; then
   [[ "${POSTGRES_HOST:-}" == localhost || "${POSTGRES_HOST:-}" == 127.0.0.1 ]] || die 'Dev должен использовать локальный PostgreSQL'
   [[ -z "${SPRING_DATASOURCE_URL:-}" ]] || die 'В dev не должен быть задан SPRING_DATASOURCE_URL'
-  FRONTEND_PORT=3001
+  FRONTEND_PORT=3002
   WORKER_PORT="${WORKER_MANAGEMENT_PORT:-9094}"
   KUBE_PROFILE=minikube
   KUBE_NAMESPACE=qlc-dev
