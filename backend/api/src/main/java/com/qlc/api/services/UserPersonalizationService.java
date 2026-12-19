@@ -30,7 +30,27 @@ public class UserPersonalizationService {
     this.userRepository = userRepository;
   }
 
-  public void save(Long userId, MultipartFile file) {
+  public void setAvatarFrame(Long userId, Long avatarFrameId) {
+    Optional<Personalization> avatarFrame = jdbcTemplate.query(
+        "SELECT content_type, image_data FROM user_avatar_frames WHERE user_id = ?",
+        result -> result.next() ? Optional.of(new Personalization(PersonalizationType.AVATAR_FRAME,
+            result.getString("content_type"), result.getBytes("image_data"))) : Optional.empty(),
+        userId);
+
+    byte[] image = avatarFrame.orElseGet(null).getContentData();
+    String contentType = avatarFrame.orElseGet(null).getContentType();
+
+    jdbcTemplate.update("""
+        INSERT INTO user_avatar_frames (user_id, content_type, image_data)
+        VALUES (?, ?, ?)
+        ON CONFLICT (user_id) DO UPDATE
+        SET content_type = EXCLUDED.content_type,
+        image_data =  EXCLUDED.image_data,
+        updated_at = CURRENT_TIMESTAMP
+          """, userId, contentType, image);
+  }
+
+  public void saveAvatar(Long userId, MultipartFile file) {
     if (file.isEmpty() || file.getSize() > MAX_BYTES) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Выберите изображение размером до 2 МБ");
     }
@@ -65,8 +85,16 @@ public class UserPersonalizationService {
     return jdbcTemplate.query(
         "SELECT content_type, image_data FROM user_avatars WHERE user_id = ?",
         result -> result.next()
-            ? Optional.of(new Personalization(PersonalizationType.AVATAR, result.getString("content_type"), result.getBytes("image_data")))
+            ? Optional.of(new Personalization(PersonalizationType.AVATAR, result.getString("content_type"),
+                result.getBytes("image_data")))
             : Optional.empty(),
+        userId);
+  }
+
+  public Optional<Personalization> findAvatarFrameByUserId(Long userId) {
+    return jdbcTemplate.query("SELECT content_type, image_data FROM user_avatar_frames WHERE user_id = ?",
+        result -> result.next() ? Optional.of(new Personalization(PersonalizationType.AVATAR_FRAME,
+            result.getString("content_type"), result.getBytes("image_data"))) : Optional.empty(),
         userId);
   }
 

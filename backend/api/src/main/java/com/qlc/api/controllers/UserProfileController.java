@@ -18,6 +18,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 @RestController
 @RequestMapping("/api/users")
@@ -54,6 +56,11 @@ public class UserProfileController {
     Long userId = profiles.visibleUserId(username, viewer(principal));
     Personalization avatar = userPersonalizationService.findAvatarByUserId(userId)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Аватарка не загружена"));
+    // TODO: implement
+    // Personalization avatarFrame =
+    // userPersonalizationService.findAvatarByUserId(userId)
+    // .orElseGet(null);
+    // Personalization avatarWithFrame = null;
     return ResponseEntity.ok().contentType(MediaType.parseMediaType(avatar.getContentType()))
         .cacheControl(CacheControl.noStore()).varyBy("Authorization")
         .header("X-Content-Type-Options", "nosniff").body(avatar.getContentData());
@@ -88,5 +95,6 @@ public class UserProfileController {
     return ResponseEntity.ok().cacheControl(CacheControl.noStore()).varyBy("Authorization").body(body);
   }
 
-  public record PrivacyRequest(@NotNull Boolean privateProfile) {}
+  public record PrivacyRequest(@NotNull Boolean privateProfile) {
+  }
 }

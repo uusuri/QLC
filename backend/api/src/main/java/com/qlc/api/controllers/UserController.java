@@ -26,24 +26,24 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/users")
+@RequestMapping("/api/users/me")
 public class UserController {
 
   private final LearningProgressService learningProgressService;
   private final PurchaseService purchaseService;
-  private final UserPersonalizationService userAvatarService;
+  private final UserPersonalizationService userPersonalizationService;
 
   public UserController(LearningProgressService learningProgressService, PurchaseService purchaseService,
-      UserPersonalizationService userAvatarService) {
+      UserPersonalizationService userPersonalizationService) {
     this.learningProgressService = learningProgressService;
     this.purchaseService = purchaseService;
-    this.userAvatarService = userAvatarService;
+    this.userPersonalizationService = userPersonalizationService;
   }
 
-  @GetMapping("/me/avatar")
+  @GetMapping("/avatar")
   @PreAuthorize("isAuthenticated()")
   public ResponseEntity<byte[]> getMyAvatar(@AuthenticationPrincipal UserDetailsImpl principal) {
-    Personalization avatar = userAvatarService.findAvatarByUserId(principal.getId())
+    Personalization avatar = userPersonalizationService.findAvatarByUserId(principal.getId())
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Аватарка не загружена"));
     return ResponseEntity.ok()
         .contentType(MediaType.parseMediaType(avatar.getContentType()))
@@ -52,48 +52,57 @@ public class UserController {
         .body(avatar.getContentData());
   }
 
-  @PutMapping(value = "/me/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+  @PutMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   @PreAuthorize("isAuthenticated()")
   public ResponseEntity<Void> uploadMyAvatar(@AuthenticationPrincipal UserDetailsImpl principal,
       @RequestParam("file") MultipartFile file) {
-    userAvatarService.save(principal.getId(), file);
+    userPersonalizationService.saveAvatar(principal.getId(), file);
     return ResponseEntity.noContent().build();
   }
 
-  @DeleteMapping("/me/avatar")
+  @DeleteMapping("/avatar")
   @PreAuthorize("isAuthenticated()")
   public ResponseEntity<Void> deleteMyAvatar(@AuthenticationPrincipal UserDetailsImpl principal) {
-    userAvatarService.deleteAvatar(principal.getId());
+    userPersonalizationService.deleteAvatar(principal.getId());
     return ResponseEntity.noContent().build();
   }
 
-  @GetMapping("/me/avatar-frame")
+  @GetMapping("/avatar-frame")
   @PreAuthorize("isAuthenticated()")
-  public ResponseEntity<byte[]> getMyAvatarFrame(@AuthenticationPrincipal  UserDetailsImpl principal) {
+  public ResponseEntity<byte[]> getMyAvatarFrame(@AuthenticationPrincipal UserDetailsImpl principal) {
     return new ResponseEntity<>(null);
   }
+  // TODO: implement
+  // @PutMapping("/avatar-frame")
+  // @PreAuthorize("isAuthenticated()")
+  // public ResponseEntity<Void> setMyAvatarFrame(@AuthenticationPrincipal
+  // UserDetailsImpl principal) {
+  // userPersonalizationService.setAvatarFrame(principal.getId());
+  // return ResponseEntity.noContent().build();
 
-  @DeleteMapping("/me/avatar-frame")
+  // }
+
+  @DeleteMapping("/avatar-frame")
   @PreAuthorize("isAuthenticated()")
   public ResponseEntity<Void> deleteMyAvatarFrame(@AuthenticationPrincipal UserDetailsImpl principal) {
-    userAvatarService.deleteAvatarFrame(principal.getId());
+    userPersonalizationService.deleteAvatarFrame(principal.getId());
     return ResponseEntity.noContent().build();
   }
 
-  @GetMapping("/me/courses")
+  @GetMapping("/courses")
   @PreAuthorize("isAuthenticated()")
   public ResponseEntity<List<CourseDTO>> getMyCourses(@AuthenticationPrincipal UserDetailsImpl principal) {
     return ResponseEntity.ok(purchaseService.getPurchasedCourses(principal.getId()));
   }
 
-  @GetMapping("/me/learning-courses")
+  @GetMapping("/learning-courses")
   @PreAuthorize("isAuthenticated()")
   public ResponseEntity<List<MyCourseProgressDTO>> getMyLearningCourses(
       @AuthenticationPrincipal UserDetailsImpl principal) {
     return ResponseEntity.ok(learningProgressService.getPurchasedCoursesProgress(principal.getId()));
   }
 
-  @PutMapping("/me/learning-position/tasks/{taskId}")
+  @PutMapping("/learning-position/tasks/{taskId}")
   @PreAuthorize("isAuthenticated()")
   public ResponseEntity<Map<String, Long>> rememberLearningTask(
       @PathVariable Long taskId, @AuthenticationPrincipal UserDetailsImpl principal) {
