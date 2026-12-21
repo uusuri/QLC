@@ -10,7 +10,7 @@ const { LeaderboardView } = load(path.join(__dirname, "../components/Leaderboard
 const { getMyRating, getLeaderboard } = load(path.join(__dirname, "../services/api.ts"));
 
 const entries = [
-  { rank: 1, username: "alice", rating: 300, solvedTasks: 20 },
+  { rank: 1, username: "alice", rating: 700, solvedTasks: 20 },
   { rank: 2, username: "bob", rating: 200, solvedTasks: 10 }
 ];
 
@@ -23,22 +23,22 @@ test("accepted answer shows rating only for a confirmed positive reward", () => 
 });
 
 test("ratingTitle maps every threshold boundary and rejects invalid values", () => {
-  assert.deepEqual(RATING_TITLES.map(band => band.min), [0, 100, 300, 600, 1000, 1500, 2000, 2500, 3000, 4000]);
+  assert.deepEqual(RATING_TITLES.map(band => band.min), [0, 200, 600, 1100, 1800, 2600, 3500, 4500, 5600, 7000]);
   assert.deepEqual(RATING_TITLES.map(band => band.title), [
     "Новичок", "Ученик", "Специалист", "Эксперт", "Кандидат в мастера",
     "Мастер", "Международный мастер", "Гроссмейстер", "Международный гроссмейстер", "Абсолютный гроссмейстер"
   ]);
   for (const [rating, title] of [
-    [0, "Новичок"], [99, "Новичок"],
-    [100, "Ученик"], [299, "Ученик"],
-    [300, "Специалист"], [599, "Специалист"],
-    [600, "Эксперт"], [999, "Эксперт"],
-    [1000, "Кандидат в мастера"], [1499, "Кандидат в мастера"],
-    [1500, "Мастер"], [1999, "Мастер"],
-    [2000, "Международный мастер"], [2499, "Международный мастер"],
-    [2500, "Гроссмейстер"], [2999, "Гроссмейстер"],
-    [3000, "Международный гроссмейстер"], [3999, "Международный гроссмейстер"],
-    [4000, "Абсолютный гроссмейстер"], [5000, "Абсолютный гроссмейстер"]
+    [0, "Новичок"], [199, "Новичок"],
+    [200, "Ученик"], [599, "Ученик"],
+    [600, "Специалист"], [1099, "Специалист"],
+    [1100, "Эксперт"], [1799, "Эксперт"],
+    [1800, "Кандидат в мастера"], [2599, "Кандидат в мастера"],
+    [2600, "Мастер"], [3499, "Мастер"],
+    [3500, "Международный мастер"], [4499, "Международный мастер"],
+    [4500, "Гроссмейстер"], [5599, "Гроссмейстер"],
+    [5600, "Международный гроссмейстер"], [6999, "Международный гроссмейстер"],
+    [7000, "Абсолютный гроссмейстер"], [9000, "Абсолютный гроссмейстер"]
   ]) {
     assert.equal(ratingTitle(rating), title, `rating ${rating}`);
   }
@@ -95,7 +95,7 @@ test("rating summary renders rating and optional place accessibly", () => {
   assert.ok(ranked.includes('aria-label="Рейтинг"'));
   assert.ok(ranked.includes("Рейтинг 120"));
   assert.ok(ranked.includes("·"));
-  assert.ok(ranked.includes("Ученик"));
+  assert.ok(ranked.includes("Новичок"));
   assert.ok(ranked.includes("kit-rating-title"));
   assert.ok(ranked.includes("Место 3 из 42"));
   assert.ok(ranked.includes("kit-rating"));
