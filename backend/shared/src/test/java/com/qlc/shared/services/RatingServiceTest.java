@@ -54,9 +54,9 @@ class RatingServiceTest {
 
   @ParameterizedTest
   @CsvSource({
-      "1,0,100", "1,999,100", "1,1000,33", "1,5000,33",
-      "2,0,200", "2,1999,200", "2,2000,66", "2,5000,66",
-      "3,0,300", "3,2999,300", "3,3000,100", "3,5000,100"
+      "1,0,100", "1,999,100", "1,1000,33", "1,4999,1",
+      "2,0,200", "2,1999,200", "2,2000,66", "2,4900,66",
+      "3,0,300", "3,2999,300", "3,3000,100", "3,4990,10"
   })
   void appliesDifficultyThresholdAndIntegerFloorThird(int difficulty, long currentRating, int expectedPoints) {
     Submission submission = accepted(difficulty);
@@ -70,6 +70,39 @@ class RatingServiceTest {
     order.verify(ratings).lockUser(1L);
     order.verify(ratings).totalRating(1L);
     order.verify(ratings).awardOnce(eq(1L), eq(2L), eq(expectedPoints), eq(submission.getId()), any(LocalDateTime.class));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"5000", "5001", "10000"})
+  void grantsNothingOnceRatingReachedTheCap(long currentRating) {
+    when(ratings.totalRating(1L)).thenReturn(currentRating);
+
+    assertThat(service.awardAccepted(accepted(3))).isZero();
+
+    verify(ratings).lockUser(1L);
+    verify(ratings).totalRating(1L);
+    verify(ratings, never()).awardOnce(anyLong(), anyLong(), anyInt(), any(), any(LocalDateTime.class));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"1,4990,10", "2,4999,1", "3,4950,50", "3,4999,1"})
+  void capsAwardToRemainingRoomBelowTheCap(int difficulty, long currentRating, int expectedPoints) {
+    Submission submission = accepted(difficulty);
+    when(ratings.totalRating(1L)).thenReturn(currentRating);
+    when(ratings.awardOnce(eq(1L), eq(2L), eq(expectedPoints), eq(submission.getId()), any(LocalDateTime.class)))
+        .thenReturn(1);
+
+    assertThat(service.awardAccepted(submission)).isEqualTo(expectedPoints);
+  }
+
+  @Test
+  void totalRatingCapsStoredSumAtTheMaximum() {
+    when(ratings.totalRating(1L)).thenReturn(6000L);
+    assertThat(service.totalRating(1L)).isEqualTo(RatingService.MAX_RATING);
+    when(ratings.totalRating(1L)).thenReturn(5000L);
+    assertThat(service.totalRating(1L)).isEqualTo(RatingService.MAX_RATING);
+    when(ratings.totalRating(1L)).thenReturn(4999L);
+    assertThat(service.totalRating(1L)).isEqualTo(4999L);
   }
 
   @Test

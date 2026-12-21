@@ -16,11 +16,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class RatingService {
+  public static final int MAX_RATING = 5000;
+
+  // The SQL literals below mirror MAX_RATING so legacy awards above the cap are
+  // never shown or ranked above it.
   private static final String RATED_PUBLIC_USERS = """
       SELECT u.id, u.username, r.rating, COALESCE(s.solved, 0) AS solved
       FROM users u
       JOIN (
-        SELECT user_id, SUM(points) AS rating
+        SELECT user_id, LEAST(SUM(points), 5000) AS rating
         FROM user_task_rating
         GROUP BY user_id
       ) r ON r.user_id = u.id
@@ -50,7 +54,7 @@ public class RatingService {
 
   @Transactional(readOnly = true)
   public long totalRating(Long userId) {
-    return userId == null ? 0 : ratings.totalRating(userId);
+    return userId == null ? 0 : Math.min(ratings.totalRating(userId), MAX_RATING);
   }
 
   /** Commit the rating and accepted result together, or roll both back. */
@@ -67,7 +71,10 @@ public class RatingService {
     Long userId = submission.getUser().getId();
     ratings.lockUser(userId);
     long current = totalRating(userId);
+    if (current >= MAX_RATING) return 0;
     int points = current >= threshold ? base / 3 : base;
+    points = (int) Math.min(points, MAX_RATING - current);
+    if (points <= 0) return 0;
     int inserted = ratings.awardOnce(userId, submission.getTask().getId(), points,
         submission.getId(), LocalDateTime.now());
     return inserted == 1 ? points : 0;
@@ -98,7 +105,7 @@ public class RatingService {
           SELECT u.username, COALESCE(r.rating, 0) AS rating, COALESCE(s.solved, 0) AS solved
           FROM users u
           LEFT JOIN (
-            SELECT user_id, SUM(points) AS rating
+            SELECT user_id, LEAST(SUM(points), 5000) AS rating
             FROM user_task_rating
             GROUP BY user_id
           ) r ON r.user_id = u.id
@@ -124,7 +131,7 @@ public class RatingService {
         SELECT COUNT(*)
         FROM users u
         JOIN (
-          SELECT user_id, SUM(points) AS rating
+          SELECT user_id, LEAST(SUM(points), 5000) AS rating
           FROM user_task_rating
           GROUP BY user_id
         ) r ON r.user_id = u.id

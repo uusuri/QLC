@@ -4,7 +4,7 @@ const { test } = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const load = require("./load-ts.cjs");
-const { parseRatingSummary, parseLeaderboard, formatAcceptedRating, ratingTitle, RATING_TITLES } = load(path.join(__dirname, "../services/rating.ts"));
+const { parseRatingSummary, parseLeaderboard, formatAcceptedRating, ratingTitle, RATING_TITLES, MAX_RATING } = load(path.join(__dirname, "../services/rating.ts"));
 const { RatingSummaryView } = load(path.join(__dirname, "../components/RatingSummary.tsx"));
 const { LeaderboardView } = load(path.join(__dirname, "../components/Leaderboard.tsx"));
 const { getMyRating, getLeaderboard } = load(path.join(__dirname, "../services/api.ts"));
@@ -23,27 +23,26 @@ test("accepted answer shows rating only for a confirmed positive reward", () => 
 });
 
 test("ratingTitle maps every threshold boundary and rejects invalid values", () => {
-  assert.deepEqual(RATING_TITLES.map(band => band.min), [0, 200, 600, 1100, 1800, 2600, 3500, 4500, 5600, 7000]);
+  assert.equal(MAX_RATING, 5000);
+  assert.deepEqual(RATING_TITLES.map(band => band.min), [0, 200, 600, 1100, 1800, 2800, 3900]);
   assert.deepEqual(RATING_TITLES.map(band => band.title), [
-    "Новичок", "Ученик", "Специалист", "Эксперт", "Кандидат в мастера",
-    "Мастер", "Международный мастер", "Гроссмейстер", "Международный гроссмейстер", "Абсолютный гроссмейстер"
+    "Новичок", "Ученик", "Специалист", "Эксперт", "Мастер", "Гроссмейстер", "Абсолютный гроссмейстер"
   ]);
+  assert.ok(RATING_TITLES[RATING_TITLES.length - 1].min <= MAX_RATING);
   for (const [rating, title] of [
     [0, "Новичок"], [199, "Новичок"],
     [200, "Ученик"], [599, "Ученик"],
     [600, "Специалист"], [1099, "Специалист"],
     [1100, "Эксперт"], [1799, "Эксперт"],
-    [1800, "Кандидат в мастера"], [2599, "Кандидат в мастера"],
-    [2600, "Мастер"], [3499, "Мастер"],
-    [3500, "Международный мастер"], [4499, "Международный мастер"],
-    [4500, "Гроссмейстер"], [5599, "Гроссмейстер"],
-    [5600, "Международный гроссмейстер"], [6999, "Международный гроссмейстер"],
-    [7000, "Абсолютный гроссмейстер"], [9000, "Абсолютный гроссмейстер"]
+    [1800, "Мастер"], [2799, "Мастер"],
+    [2800, "Гроссмейстер"], [3899, "Гроссмейстер"],
+    [3900, "Абсолютный гроссмейстер"], [5000, "Абсолютный гроссмейстер"], [5001, "Абсолютный гроссмейстер"]
   ]) {
     assert.equal(ratingTitle(rating), title, `rating ${rating}`);
   }
   for (const value of [
-    null, undefined, NaN, Infinity, -Infinity, -1, -100, 1.5, 99.9, "100", Number.MAX_SAFE_INTEGER + 1
+    null, undefined, NaN, Infinity, -Infinity, -1, -100, 1.5, 99.9, 4999.5, 5000.5, 5001.5,
+    "100", "5000", Number.MAX_SAFE_INTEGER + 1
   ]) {
     assert.equal(ratingTitle(value), "", `invalid ${String(value)}`);
   }
@@ -107,6 +106,31 @@ test("rating summary renders rating and optional place accessibly", () => {
     assert.ok(!unranked.includes("Место"));
     assert.ok(!unranked.includes("NaN"));
   }
+});
+
+test("rating titles render the new bands in SSR up to the maximum rating", () => {
+  const number = new Intl.NumberFormat("ru-RU");
+  for (const [rating, title] of [
+    [199, "Новичок"], [200, "Ученик"], [600, "Специалист"], [1100, "Эксперт"],
+    [1800, "Мастер"], [2800, "Гроссмейстер"], [3900, "Абсолютный гроссмейстер"],
+    [MAX_RATING, "Абсолютный гроссмейстер"], [5001, "Абсолютный гроссмейстер"]
+  ]) {
+    const html = renderToStaticMarkup(React.createElement(RatingSummaryView,
+      { summary: { rating, rank: 1, totalUsers: 1 } }));
+    assert.ok(html.includes(`Рейтинг ${number.format(rating)}`), `rating ${rating}`);
+    assert.ok(html.includes(`<span class="kit-rating-title">${title}</span>`), `title for ${rating}`);
+  }
+  const board = renderToStaticMarkup(React.createElement(LeaderboardView, {
+    data: {
+      entries: [
+        { rank: 1, username: "grand", rating: MAX_RATING, solvedTasks: 100 },
+        { rank: 2, username: "expert", rating: 1100, solvedTasks: 50 }
+      ],
+      me: null
+    }
+  }));
+  assert.ok(board.includes('<td class="kit-leaderboard-title">Абсолютный гроссмейстер</td>'));
+  assert.ok(board.includes('<td class="kit-leaderboard-title">Эксперт</td>'));
 });
 
 test("leaderboard renders accessible table, links and highlights the current user", () => {

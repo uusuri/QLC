@@ -52,18 +52,17 @@ export interface RatingTitleBand {
   readonly title: string;
 }
 
+export const MAX_RATING = 5000;
+
 // Lower bounds of each title band, in ascending order.
 export const RATING_TITLES: readonly RatingTitleBand[] = [
   { min: 0, title: "Новичок" },
   { min: 200, title: "Ученик" },
   { min: 600, title: "Специалист" },
   { min: 1100, title: "Эксперт" },
-  { min: 1800, title: "Кандидат в мастера" },
-  { min: 2600, title: "Мастер" },
-  { min: 3500, title: "Международный мастер" },
-  { min: 4500, title: "Гроссмейстер" },
-  { min: 5600, title: "Международный гроссмейстер" },
-  { min: 7000, title: "Абсолютный гроссмейстер" }
+  { min: 1800, title: "Мастер" },
+  { min: 2800, title: "Гроссмейстер" },
+  { min: 3900, title: "Абсолютный гроссмейстер" }
 ];
 
 export function ratingTitle(rating: number | null | undefined): string {

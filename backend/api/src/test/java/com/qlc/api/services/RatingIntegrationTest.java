@@ -39,6 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RatingIntegrationTest {
   @Autowired EntityManager em;
   @Autowired PlatformTransactionManager manager;
+  @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
   @Autowired WebApplicationContext context;
   @Autowired InstantAnswerService answers;
   @Autowired RatingService ratings;
@@ -169,6 +170,49 @@ class RatingIntegrationTest {
         "select count(r) from TaskRating r where r.userId = :id", Long.class)
         .setParameter("id", learner.getId()).getSingleResult());
     assertThat(stored).isEqualTo(1);
+  }
+
+  @Test
+  void awardsOnlyRemainingRoomBeforeTheCapAndStopsAtFiveThousand() {
+    awardRaw(9001L, 2000);
+    awardRaw(9002L, 2000);
+    awardRaw(9003L, 990);
+    assertThat(ratings.totalRating(learner.getId())).isEqualTo(4990);
+
+    // Difficulty 1 past its threshold normally gives 33, but only 10 room remains.
+    var capped = answers.submit(numericId, new AnswerRequest(null, "10"), learner.getId());
+    assertThat(capped.awardedRating()).isEqualTo(10);
+    assertThat(ratings.totalRating(learner.getId())).isEqualTo(5000);
+    assertThat(ratings.summary(learner.getId()).rating()).isEqualTo(5000);
+
+    // Reaching the cap grants nothing further and does not write a zero-point row.
+    var blocked = answers.submit(testId, new AnswerRequest(List.of(0), null), learner.getId());
+    assertThat(blocked.awardedRating()).isZero();
+    assertThat(ratings.awardedForSubmission(learner.getId(), testId, blocked.id())).isZero();
+    assertThat(ratings.totalRating(learner.getId())).isEqualTo(5000);
+    Long stored = tx.execute(status -> em.createQuery(
+        "select count(r) from TaskRating r where r.userId = :id", Long.class)
+        .setParameter("id", learner.getId()).getSingleResult());
+    assertThat(stored).isEqualTo(4);
+  }
+
+  @Test
+  void legacyRatingAboveTheCapIsReportedAsFiveThousand() throws Exception {
+    awardRaw(9001L, 7000);
+    assertThat(ratings.totalRating(learner.getId())).isEqualTo(RatingService.MAX_RATING);
+    assertThat(ratings.summary(learner.getId()).rating()).isEqualTo(RatingService.MAX_RATING);
+    assertThat(ratings.summary(learner.getId()).rank()).isEqualTo(1);
+
+    assertThat(answers.submit(numericId, new AnswerRequest(null, "10"), learner.getId()).awardedRating()).isZero();
+
+    mvc.perform(get("/api/users/me/rating").with(user(UserDetailsImpl.build(learner))))
+        .andExpect(status().isOk()).andExpect(jsonPath("rating").value(5000))
+        .andExpect(jsonPath("rank").value(1));
+  }
+
+  private void awardRaw(long taskId, int points) {
+    jdbc.update("INSERT INTO user_task_rating (user_id, task_id, points, submission_id, awarded_at) "
+        + "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)", learner.getId(), taskId, points, UUID.randomUUID());
   }
 
   @Test

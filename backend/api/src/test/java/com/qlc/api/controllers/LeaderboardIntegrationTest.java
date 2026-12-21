@@ -175,6 +175,52 @@ class LeaderboardIntegrationTest {
         .andExpect(jsonPath("totalUsers").value(5));
   }
 
+  @Test
+  void capsLegacyRatingsAboveMaximumInLeaderboardRankAndSummary() throws Exception {
+    User alpha = account("capalpha", false);
+    User bravo = account("capbravo", false);
+    User charlie = account("capcharlie", false);
+    User delta = account("capdelta", false);
+    em.flush();
+
+    award(alpha, task1.getId(), 7000);
+    award(bravo, task1.getId(), 6000);
+    award(charlie, task2.getId(), 5500);
+    award(delta, task1.getId(), 4000);
+    attempt(bravo, task1, SubmissionStatus.FINISHED, Verdict.AC, true);
+    attempt(charlie, task1, SubmissionStatus.FINISHED, Verdict.AC, true);
+    attempt(charlie, task2, SubmissionStatus.FINISHED, Verdict.AC, true);
+    em.flush();
+
+    mvc.perform(get("/api/leaderboard"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("entries", hasSize(4)))
+        .andExpect(jsonPath("entries[0].rank").value(1))
+        .andExpect(jsonPath("entries[0].username").value(charlie.getUsername()))
+        .andExpect(jsonPath("entries[0].rating").value(5000))
+        .andExpect(jsonPath("entries[0].solvedTasks").value(2))
+        .andExpect(jsonPath("entries[1].rank").value(2))
+        .andExpect(jsonPath("entries[1].username").value(bravo.getUsername()))
+        .andExpect(jsonPath("entries[1].rating").value(5000))
+        .andExpect(jsonPath("entries[1].solvedTasks").value(1))
+        .andExpect(jsonPath("entries[2].rank").value(3))
+        .andExpect(jsonPath("entries[2].username").value(alpha.getUsername()))
+        .andExpect(jsonPath("entries[2].rating").value(5000))
+        .andExpect(jsonPath("entries[3].rank").value(4))
+        .andExpect(jsonPath("entries[3].username").value(delta.getUsername()))
+        .andExpect(jsonPath("entries[3].rating").value(4000));
+
+    mvc.perform(get("/api/leaderboard").with(user(UserDetailsImpl.build(bravo))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("me.rank").value(2))
+        .andExpect(jsonPath("me.rating").value(5000));
+    mvc.perform(get("/api/users/me/rating").with(user(UserDetailsImpl.build(alpha))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("rating").value(5000))
+        .andExpect(jsonPath("rank").value(3))
+        .andExpect(jsonPath("totalUsers").value(4));
+  }
+
   private Task task(Lesson lesson) {
     CodeTask task = new CodeTask();
     task.setLesson(lesson); task.setStatementMd("Test");
