@@ -12,6 +12,7 @@ import { SocialUser, UserAvatar } from "@/components/SocialUser";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Button, Panel, PanelBody } from "@/components/ui";
 import { getPublicProfile, getUserActivity, getUserFriends } from "@/services/api";
+import { ratingTitle } from "@/services/rating";
 import type { FriendUserDto, UserActivityDto, UserProfileDto } from "@/types";
 
 const number = new Intl.NumberFormat("ru-RU");
@@ -69,6 +70,8 @@ function PublicProfileContent({ username }: { username: string }) {
   if (error) return <PageState eyebrow="Профиль" title="Профиль недоступен" text={error} />;
   if (!profile) return <PageState eyebrow="Профиль" title="Загрузка…" text="Получаем данные пользователя." />;
 
+  const profileTitle = profile.rating !== null ? ratingTitle(profile.rating) : "";
+
   return <div className="kit-shell"><main className="kit-page kit-social" id="main-content" tabIndex={-1}>
     <div className="kit-back-row"><Link className="qlc-text-link" href="/">← На главную</Link></div>
     <header className="flex flex-wrap items-center gap-4 border-b border-line py-5">
@@ -84,7 +87,7 @@ function PublicProfileContent({ username }: { username: string }) {
       : <>
         <dl className="kit-stats"><div><dt>Решено задач</dt><dd>{number.format(profile.solvedTasks ?? 0)}</dd></div><div><dt>Отправок решений</dt><dd>{number.format(profile.submissionCount ?? 0)}</dd></div><div><dt>Друзья</dt><dd>{number.format(profile.friendCount ?? 0)}</dd></div></dl>
         {profile.accessible && profile.rating !== null && <Panel className="my-4"><PanelBody className="!p-4">
-          <p className="text-sm text-paper">Рейтинг {number.format(profile.rating)}</p>
+          <p className="text-sm text-paper">Рейтинг {number.format(profile.rating)}{profileTitle && ` · ${profileTitle}`}</p>
         </PanelBody></Panel>}
         {detailsError ? <Panel className="my-8"><PanelBody><p className="text-sm text-[#FF8074]" role="alert">{detailsError}</p><Button className="mt-4" onClick={() => setAttempt(value => value + 1)} variant="secondary">Повторить загрузку</Button></PanelBody></Panel>
           : <>

@@ -4,7 +4,7 @@ const { test } = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const load = require("./load-ts.cjs");
-const { parseRatingSummary, parseLeaderboard, formatAcceptedRating } = load(path.join(__dirname, "../services/rating.ts"));
+const { parseRatingSummary, parseLeaderboard, formatAcceptedRating, ratingTitle, RATING_TITLES } = load(path.join(__dirname, "../services/rating.ts"));
 const { RatingSummaryView } = load(path.join(__dirname, "../components/RatingSummary.tsx"));
 const { LeaderboardView } = load(path.join(__dirname, "../components/Leaderboard.tsx"));
 const { getMyRating, getLeaderboard } = load(path.join(__dirname, "../services/api.ts"));
@@ -19,6 +19,33 @@ test("accepted answer shows rating only for a confirmed positive reward", () => 
   assert.equal(formatAcceptedRating(1200), `Верно. +${new Intl.NumberFormat("ru-RU").format(1200)} к рейтингу`);
   for (const value of [0, undefined, null, NaN, Infinity, -10, 1.5, "10", Number.MAX_SAFE_INTEGER + 1]) {
     assert.equal(formatAcceptedRating(value), "Верно");
+  }
+});
+
+test("ratingTitle maps every threshold boundary and rejects invalid values", () => {
+  assert.deepEqual(RATING_TITLES.map(band => band.min), [0, 100, 300, 600, 1000, 1500, 2000, 2500, 3000, 4000]);
+  assert.deepEqual(RATING_TITLES.map(band => band.title), [
+    "Новичок", "Ученик", "Специалист", "Эксперт", "Кандидат в мастера",
+    "Мастер", "Международный мастер", "Гроссмейстер", "Международный гроссмейстер", "Абсолютный гроссмейстер"
+  ]);
+  for (const [rating, title] of [
+    [0, "Новичок"], [99, "Новичок"],
+    [100, "Ученик"], [299, "Ученик"],
+    [300, "Специалист"], [599, "Специалист"],
+    [600, "Эксперт"], [999, "Эксперт"],
+    [1000, "Кандидат в мастера"], [1499, "Кандидат в мастера"],
+    [1500, "Мастер"], [1999, "Мастер"],
+    [2000, "Международный мастер"], [2499, "Международный мастер"],
+    [2500, "Гроссмейстер"], [2999, "Гроссмейстер"],
+    [3000, "Международный гроссмейстер"], [3999, "Международный гроссмейстер"],
+    [4000, "Абсолютный гроссмейстер"], [5000, "Абсолютный гроссмейстер"]
+  ]) {
+    assert.equal(ratingTitle(rating), title, `rating ${rating}`);
+  }
+  for (const value of [
+    null, undefined, NaN, Infinity, -Infinity, -1, -100, 1.5, 99.9, "100", Number.MAX_SAFE_INTEGER + 1
+  ]) {
+    assert.equal(ratingTitle(value), "", `invalid ${String(value)}`);
   }
 });
 
@@ -67,12 +94,16 @@ test("rating summary renders rating and optional place accessibly", () => {
     { summary: { rating: 120, rank: 3, totalUsers: 42 } }));
   assert.ok(ranked.includes('aria-label="Рейтинг"'));
   assert.ok(ranked.includes("Рейтинг 120"));
+  assert.ok(ranked.includes("·"));
+  assert.ok(ranked.includes("Ученик"));
+  assert.ok(ranked.includes("kit-rating-title"));
   assert.ok(ranked.includes("Место 3 из 42"));
   assert.ok(ranked.includes("kit-rating"));
 
   for (const summary of [{ rating: 0, rank: 0, totalUsers: 42 }, { rating: 0, rank: 0, totalUsers: 0 }]) {
     const unranked = renderToStaticMarkup(React.createElement(RatingSummaryView, { summary }));
     assert.ok(unranked.includes("Рейтинг 0"));
+    assert.ok(unranked.includes("Новичок"));
     assert.ok(!unranked.includes("Место"));
     assert.ok(!unranked.includes("NaN"));
   }
@@ -83,11 +114,14 @@ test("leaderboard renders accessible table, links and highlights the current use
     { data: { entries, me: entries[1] } }));
   assert.ok(html.includes("<caption"));
   assert.ok(html.includes("Таблица лидеров"));
-  for (const head of ["Место", "Пользователь", "Рейтинг", "Решено задач"]) {
+  for (const head of ["Место", "Пользователь", "Ранг", "Рейтинг", "Решено задач"]) {
     assert.match(html, new RegExp(`<th scope="col"[^>]*>${head}</th>`), `missing header ${head}`);
   }
   const tbody = html.match(/<tbody>([\s\S]*?)<\/tbody>/)[1];
   assert.equal((tbody.match(/<tr\b/g) ?? []).length, 2);
+  assert.ok(tbody.includes("Специалист"));
+  assert.ok(tbody.includes("Ученик"));
+  assert.ok(tbody.includes("kit-leaderboard-title"));
   assert.ok(html.includes('href="/users/alice"'));
   assert.ok(html.includes('href="/users/bob"'));
   assert.ok(html.includes('class="is-self"'));
@@ -105,6 +139,7 @@ test("leaderboard appends the current user when outside the entries and handles 
   assert.ok(outside.includes(">@carol</a>"));
   assert.ok(outside.includes('href="/users/carol"'));
   assert.ok(outside.includes(">7</td>"));
+  assert.ok(outside.includes("Новичок"));
   assert.ok(outside.includes('class="is-self"'));
 
   const unranked = renderToStaticMarkup(React.createElement(LeaderboardView,

@@ -46,3 +46,30 @@ export function formatAcceptedRating(value: unknown): string {
     ? `Верно. +${new Intl.NumberFormat("ru-RU").format(value)} к рейтингу`
     : "Верно";
 }
+
+export interface RatingTitleBand {
+  readonly min: number;
+  readonly title: string;
+}
+
+// Lower bounds of each title band, in ascending order.
+export const RATING_TITLES: readonly RatingTitleBand[] = [
+  { min: 0, title: "Новичок" },
+  { min: 100, title: "Ученик" },
+  { min: 300, title: "Специалист" },
+  { min: 600, title: "Эксперт" },
+  { min: 1000, title: "Кандидат в мастера" },
+  { min: 1500, title: "Мастер" },
+  { min: 2000, title: "Международный мастер" },
+  { min: 2500, title: "Гроссмейстер" },
+  { min: 3000, title: "Международный гроссмейстер" },
+  { min: 4000, title: "Абсолютный гроссмейстер" }
+];
+
+export function ratingTitle(rating: number | null | undefined): string {
+  if (typeof rating !== "number" || !Number.isSafeInteger(rating) || rating < 0) return "";
+  for (let index = RATING_TITLES.length - 1; index >= 0; index -= 1) {
+    if (rating >= RATING_TITLES[index].min) return RATING_TITLES[index].title;
+  }
+  return "";
+}

@@ -2,15 +2,21 @@
 
 import { useEffect, useState } from "react";
 import { getMyRating } from "../services/api";
+import { ratingTitle } from "../services/rating";
 import type { RatingSummaryDto } from "../types";
 
 const number = new Intl.NumberFormat("ru-RU");
 
 export function RatingSummaryView({ summary }: { summary: RatingSummaryDto }) {
+  const { rating, rank, totalUsers } = summary;
+  const title = ratingTitle(rating);
   return <section aria-label="Рейтинг" className="kit-rating">
     <div className="kit-rating-line">
-      <span className="kit-rating-value">Рейтинг {number.format(summary.rating)}</span>
-      {summary.rank > 0 && <span className="kit-rating-rank">Место {number.format(summary.rank)} из {number.format(summary.totalUsers)}</span>}
+      <span className="kit-rating-value">
+        Рейтинг {number.format(rating)}
+        {title && <> · <span className="kit-rating-title">{title}</span></>}
+      </span>
+      {rank > 0 && <span className="kit-rating-rank">Место {number.format(rank)} из {number.format(totalUsers)}</span>}
     </div>
   </section>;
 }

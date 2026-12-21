@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { getLeaderboard } from "../services/api";
+import { ratingTitle } from "../services/rating";
 import { profileHref } from "../services/social";
 import type { LeaderboardDto } from "../types";
 
@@ -30,6 +31,7 @@ export function LeaderboardView({ data }: { data: LeaderboardDto }) {
             <tr>
               <th scope="col">Место</th>
               <th scope="col">Пользователь</th>
+              <th scope="col">Ранг</th>
               <th scope="col" className="kit-leaderboard-num">Рейтинг</th>
               <th scope="col" className="kit-leaderboard-num">Решено задач</th>
             </tr>
@@ -44,6 +46,7 @@ export function LeaderboardView({ data }: { data: LeaderboardDto }) {
                   <Link href={profileHref(entry.username)}>@{entry.username}</Link>
                   {self && <span className="kit-leaderboard-you">Вы</span>}
                 </td>
+                <td className="kit-leaderboard-title">{ratingTitle(entry.rating)}</td>
                 <td className="kit-leaderboard-num">{number.format(entry.rating)}</td>
                 <td className="kit-leaderboard-num">{number.format(entry.solvedTasks)}</td>
               </tr>;
