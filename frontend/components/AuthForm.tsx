@@ -376,7 +376,7 @@ function InputField({
           <button
             aria-label={reveal ? "Скрыть пароль" : "Показать пароль"}
             aria-pressed={reveal}
-            className="absolute right-1.5 top-1/2 inline-flex min-h-11 min-w-16 -translate-y-1/2 items-center justify-center px-2 font-mono text-[10px] font-black uppercase text-white/52 transition hover:bg-[#c4ff00]/10 hover:text-acid"
+            className="absolute right-1.5 top-1/2 inline-flex min-h-11 min-w-16 -translate-y-1/2 items-center justify-center px-2 font-mono text-[10px] font-black uppercase text-white/52 transition hover:bg-white/10 hover:text-acid"
             onClick={onToggleVisibility}
             type="button"
           >

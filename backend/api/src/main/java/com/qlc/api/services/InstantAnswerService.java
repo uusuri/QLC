@@ -4,7 +4,7 @@ import com.qlc.api.exceptions.ResourceNotFoundException;
 import com.qlc.shared.model.entities.*;
 import com.qlc.shared.model.enums.SubmissionStatus;
 import com.qlc.shared.model.enums.Verdict;
-import com.qlc.shared.services.ExperienceService;
+import com.qlc.shared.services.RatingService;
 import com.qlc.api.models.requests.AnswerRequest;
 import com.qlc.api.models.responses.SubmissionResponse;
 import com.qlc.shared.repositories.SubmissionRepository;
@@ -25,20 +25,41 @@ public class InstantAnswerService {
   private final UserRepository users;
   private final SubmissionRepository submissions;
   private final TaskAccessService access;
-  private final ExperienceService experience;
+  private final RatingService ratings;
 
   public InstantAnswerService(TaskRepository tasks, UserRepository users,
-      SubmissionRepository submissions, TaskAccessService access, ExperienceService experience) {
+      SubmissionRepository submissions, TaskAccessService access, RatingService ratings) {
     this.tasks = tasks;
     this.users = users;
     this.submissions = submissions;
     this.access = access;
-    this.experience = experience;
+    this.ratings = ratings;
   }
 
   public SubmissionResponse submit(Long taskId, AnswerRequest request, Long userId) {
+    return submit(taskId, request, userId, null, false);
+  }
+
+  /** Contest answers skip course access and never award global rating. */
+  public SubmissionResponse submitContest(Long taskId, AnswerRequest request, Long userId, Long contestId) {
+    if (contestId == null) {
+      throw new IllegalArgumentException("Contest id is required");
+    }
+    return submit(taskId, request, userId, contestId, true);
+  }
+
+  public SubmissionResponse submit(Long taskId, AnswerRequest request, Long userId, Long contestId) {
+    return contestId == null
+        ? submit(taskId, request, userId)
+        : submitContest(taskId, request, userId, contestId);
+  }
+
+  private SubmissionResponse submit(Long taskId, AnswerRequest request, Long userId,
+      Long contestId, boolean bypassAccess) {
     Task task = tasks.findById(taskId).orElseThrow(() -> new ResourceNotFoundException("Task not found"));
-    access.requireAccess(task, userId);
+    if (!bypassAccess) {
+      access.requireAccess(task, userId);
+    }
     String submittedAnswer;
     boolean accepted;
     if (task instanceof NumericTask numeric) {
@@ -79,9 +100,13 @@ public class InstantAnswerService {
     submission.setSubmittedAnswer(submittedAnswer);
     submission.setStatus(SubmissionStatus.FINISHED);
     submission.setVerdict(accepted ? Verdict.AC : Verdict.WA);
-    submissions.save(submission);
-    int awardedXp = experience.awardAccepted(submission);
-    return new SubmissionResponse(submission.getId(), taskId, null, "FINISHED", submission.getVerdict().name(),
-        null, null, null, submission.getCreatedAt(), awardedXp);
+    if (contestId != null) {
+      submission.setContestId(contestId);
+      submission.setCountsForProgress(false);
+    }
+    Submission saved = contestId == null ? submissions.save(submission) : submissions.saveAndFlush(submission);
+    int awardedRating = contestId == null ? ratings.awardAccepted(saved) : 0;
+    return new SubmissionResponse(saved.getId(), taskId, null, "FINISHED", saved.getVerdict().name(),
+        null, null, null, saved.getCreatedAt(), awardedRating, contestId);
   }
 }

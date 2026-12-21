@@ -54,7 +54,7 @@ export function PaymentMethodSelector({ methods, courseId, courseSlug, skipAddin
 
       <button
         aria-busy={isLoading}
-        className="min-h-12 rounded-sm border border-acid bg-acid px-5 text-sm font-semibold text-ink transition hover:border-paper hover:bg-paper focus-visible:outline-white disabled:border-line disabled:bg-surface-raised disabled:text-muted"
+        className="min-h-12 rounded-sm border border-acid bg-transparent px-5 text-sm font-semibold text-paper transition hover:bg-acid hover:text-ink focus-visible:outline-white disabled:border-line disabled:bg-surface-raised disabled:text-muted"
         disabled={isBusy || !isEnabled}
         onClick={handlePayment}
         type="button"

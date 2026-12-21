@@ -33,6 +33,21 @@ public class CodeRunService {
 
   @Transactional(readOnly = true)
   public CodeRunResult create(Long taskId, Long userId, CodeRunRequest request) {
+    return create(taskId, userId, request, false);
+  }
+
+  /** Contest trial runs bypass course access and multilingual course-language selection. */
+  @Transactional(readOnly = true)
+  public CodeRunResult createForContest(Long taskId, Long userId, CodeRunRequest request) {
+    return create(taskId, userId, request, true);
+  }
+
+  @Transactional(readOnly = true)
+  public CodeRunResult create(Long taskId, Long userId, CodeRunRequest request, Long contestId) {
+    return contestId == null ? create(taskId, userId, request) : createForContest(taskId, userId, request);
+  }
+
+  private CodeRunResult create(Long taskId, Long userId, CodeRunRequest request, boolean contest) {
     if (request.sourceCode() == null || request.sourceCode().isBlank() || bytes(request.sourceCode()) > 65535)
       throw new IllegalArgumentException("Код должен занимать от 1 до 65 535 байт.");
     if (!LanguageProfile.isRunnable(request.language()))
@@ -47,10 +62,12 @@ public class CodeRunService {
     }
     if (totalBytes > 65536) throw new IllegalArgumentException("Общий размер тестов — не более 64 КБ.");
     var task = tasks.findById(taskId).orElseThrow(() -> new ResourceNotFoundException("Task not found"));
-    access.requireAccess(task, userId);
+    if (!contest) {
+      access.requireAccess(task, userId);
+    }
     if (!(task instanceof CodeTask code)) throw new IllegalArgumentException("Запуск доступен только для задач с кодом.");
     var course = code.getLesson().getModule().getCourse();
-    String selected = course.isMultilingual()
+    String selected = !contest && course.isMultilingual()
         ? languages.get(course.getId(), userId).selectedLanguage()
         : (code.getLanguage() == null || code.getLanguage().isBlank() ? "CPP23" : code.getLanguage());
     if (selected == null || !selected.equalsIgnoreCase(request.language()))

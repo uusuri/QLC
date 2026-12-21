@@ -12,7 +12,7 @@ import com.qlc.shared.model.entities.Task;
 import com.qlc.shared.model.entities.User;
 import com.qlc.shared.model.enums.SubmissionStatus;
 import com.qlc.shared.repositories.SubmissionRepository;
-import com.qlc.shared.services.ExperienceService;
+import com.qlc.shared.services.RatingService;
 import com.qlc.api.repositories.TaskRepository;
 import com.qlc.api.repositories.UserRepository;
 import com.qlc.shared.language.LanguageProfile;
@@ -41,7 +41,7 @@ public class SubmissionService {
   private final UserRepository userRepository;
   private final TaskAccessService taskAccess;
   private final CourseLanguageService courseLanguages;
-  private final ExperienceService experience;
+  private final RatingService ratings;
 
   @Value("${app.submissions.max-size:65535}")
   private int maxSourceSize;
@@ -51,22 +51,43 @@ public class SubmissionService {
 
   public SubmissionService(SubmissionRepository submissionRepository, TaskRepository taskRepository,
       RedisQueueService redisQueueService, UserRepository userRepository, TaskAccessService taskAccess,
-      CourseLanguageService courseLanguages, ExperienceService experience) {
+      CourseLanguageService courseLanguages, RatingService ratings) {
     this.taskAccess = taskAccess;
     this.courseLanguages = courseLanguages;
     this.submissionRepository = submissionRepository;
     this.taskRepository = taskRepository;
     this.redisQueueService = redisQueueService;
     this.userRepository = userRepository;
-    this.experience = experience;
+    this.ratings = ratings;
   }
 
   public SubmissionCreatedResponse createSubmission(Long taskId, SubmissionRequest request, String idempotencyKey) {
-    return createSubmission(taskId, request, idempotencyKey, null);
+    return createSubmissionInternal(taskId, request, idempotencyKey, null, null, false);
   }
 
   public SubmissionCreatedResponse createSubmission(Long taskId, SubmissionRequest request,
       String idempotencyKey, Long userId) {
+    return createSubmissionInternal(taskId, request, idempotencyKey, userId, null, false);
+  }
+
+  /** Contest attempts bypass course access/language selection and never count for global progress. */
+  public SubmissionCreatedResponse createContestSubmission(Long taskId, SubmissionRequest request,
+      String idempotencyKey, Long userId, Long contestId) {
+    if (contestId == null) {
+      throw new IllegalArgumentException("Contest id is required");
+    }
+    return createSubmissionInternal(taskId, request, idempotencyKey, userId, contestId, true);
+  }
+
+  public SubmissionCreatedResponse createSubmission(Long taskId, SubmissionRequest request,
+      String idempotencyKey, Long userId, Long contestId) {
+    return contestId == null
+        ? createSubmission(taskId, request, idempotencyKey, userId)
+        : createContestSubmission(taskId, request, idempotencyKey, userId, contestId);
+  }
+
+  private SubmissionCreatedResponse createSubmissionInternal(Long taskId, SubmissionRequest request,
+      String idempotencyKey, Long userId, Long contestId, boolean bypassAccess) {
     // Базовая валидация входящего payload
     if (request.sourceCode() == null || request.sourceCode().isBlank()) {
       throw new IllegalArgumentException("Source code must not be blank");
@@ -92,20 +113,32 @@ public class SubmissionService {
     String taskLanguage = codeTask.getLanguage() == null || codeTask.getLanguage().isBlank()
         ? "CPP23"
         : codeTask.getLanguage();
-    taskAccess.requireAccess(task, userId);
+    if (!bypassAccess) {
+      taskAccess.requireAccess(task, userId);
+    }
     boolean multilingual = codeTask.getLesson() != null && codeTask.getLesson().getModule() != null
         && codeTask.getLesson().getModule().getCourse().isMultilingual();
     boolean demo = !LanguageProfile.isRunnable(request.language());
-    if (multilingual) {
-      var settings = courseLanguages.get(codeTask.getLesson().getModule().getCourse().getId(), userId);
-      if (settings.selectedLanguage() == null || !settings.selectedLanguage().equals(request.language())) {
-        throw new IllegalArgumentException("Select this language in the course before submitting");
+    if (bypassAccess) {
+      // Contest mode skips course purchase and multilingual course-language selection.
+      if (!multilingual && !taskLanguage.equalsIgnoreCase(request.language())) {
+        throw new IllegalArgumentException("This task accepts " + taskLanguage + ", not " + request.language());
       }
-    } else if (!taskLanguage.equalsIgnoreCase(request.language())) {
-      throw new IllegalArgumentException("This task accepts " + taskLanguage + ", not " + request.language());
-    }
-    if (demo && !multilingual) {
-      throw new IllegalArgumentException("This language is not available for code execution yet");
+      if (demo) {
+        throw new IllegalArgumentException("This language is not available for code execution yet");
+      }
+    } else {
+      if (multilingual) {
+        var settings = courseLanguages.get(codeTask.getLesson().getModule().getCourse().getId(), userId);
+        if (settings.selectedLanguage() == null || !settings.selectedLanguage().equals(request.language())) {
+          throw new IllegalArgumentException("Select this language in the course before submitting");
+        }
+      } else if (!taskLanguage.equalsIgnoreCase(request.language())) {
+        throw new IllegalArgumentException("This task accepts " + taskLanguage + ", not " + request.language());
+      }
+      if (demo && !multilingual) {
+        throw new IllegalArgumentException("This language is not available for code execution yet");
+      }
     }
 
     // Проверяем повтор запроса только после проверки доступа.
@@ -131,15 +164,21 @@ public class SubmissionService {
           .orElseThrow(() -> new ResourceNotFoundException("User not found"));
       submission.setUser(user);
     }
+    if (contestId != null) {
+      submission.setContestId(contestId);
+      submission.setCountsForProgress(false);
+    }
 
     if (demo) {
       submission.setStatus(SubmissionStatus.DEMO);
       submission.setCountsForProgress(false);
       submission.setSafeMessage("Демонстрационная отправка: код не проверялся, задача не засчитана.");
-      Submission savedDemo = submissionRepository.save(submission);
+      Submission savedDemo = contestId == null
+          ? submissionRepository.save(submission) : submissionRepository.saveAndFlush(submission);
       return new SubmissionCreatedResponse(savedDemo.getId(), savedDemo.getStatus().name());
     }
-    Submission saved = submissionRepository.save(submission);
+    Submission saved = contestId == null
+        ? submissionRepository.save(submission) : submissionRepository.saveAndFlush(submission);
 
     // Best-effort publication after commit; the database recovery scan retries Redis failures.
     if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -192,7 +231,8 @@ public class SubmissionService {
         safe,
         submission.createdAt(),
         submission.status() == SubmissionStatus.FINISHED && submission.verdict() == com.qlc.shared.model.enums.Verdict.AC
-            ? experience.awardedForSubmission(submission.userId(), submission.taskId(), submission.id()) : 0);
+            ? ratings.awardedForSubmission(submission.userId(), submission.taskId(), submission.id()) : 0,
+        submission.contestId());
   }
 
   private boolean isSupportedLanguage(String language) {

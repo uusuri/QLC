@@ -67,7 +67,7 @@ export function ProfileSocial({ user }: { user: { id: number; username: string }
     <Panel className="my-4"><PanelBody className="!p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link className="text-xs text-muted hover:text-acid" href={profileHref(user.username)}>Моя страница ↗</Link>
-        <label className="flex min-h-8 cursor-pointer items-center gap-2 text-xs" title="Скрыть фото, статистику и друзей от всех, кроме вас">
+        <label className="flex min-h-8 cursor-pointer items-center gap-2 text-xs" title="Скрыть фото, рисунок, статистику и друзей от всех, кроме вас">
           <input checked={privateProfile ?? false} className="h-3.5 w-3.5 accent-acid" disabled={privateProfile === null || saving} onChange={event => void changePrivacy(event.target.checked)} type="checkbox" />
           {saving ? "Сохраняем…" : "Закрытый профиль"}
         </label>

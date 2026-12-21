@@ -12,6 +12,7 @@ WORK_DIRECTORY = Path("/work")
 SANDBOX_EXECUTABLE = "/usr/local/bin/qlc-sandbox"
 MAX_TEST_CASES = 100
 MAX_DIAGNOSTIC_BYTES = 16 * 1024
+COMPILE_TIMEOUT_SECONDS = 90
 MEMORY_FAILURE_MARKERS = (
     "std::bad_alloc",
     "cannot allocate memory",
@@ -131,6 +132,8 @@ def read_diagnostic(path: Path) -> str:
         return ""
     data = path.read_bytes()[:MAX_DIAGNOSTIC_BYTES]
     text = data.decode("utf-8", errors="replace").strip()
+    if not text:
+        return ""
     if path.stat().st_size > MAX_DIAGNOSTIC_BYTES:
         text += "\n[diagnostic truncated]"
     return text
@@ -220,7 +223,7 @@ def compile_source(command: list[str]) -> tuple[bool, str]:
                 stdout=stdout_file,
                 stderr=stderr_file,
                 check=False,
-                timeout=30,
+                timeout=COMPILE_TIMEOUT_SECONDS,
             )
         except subprocess.TimeoutExpired:
             return False, "Компиляция превысила внутренний лимит времени."
@@ -228,6 +231,9 @@ def compile_source(command: list[str]) -> tuple[bool, str]:
     if completed.returncode == 0:
         return True, ""
     diagnostic = read_diagnostic(compiler_stderr)
+    if not diagnostic:
+        # MSBuild and php -l report errors on stdout.
+        diagnostic = read_diagnostic(compiler_stdout)
     message = "Ошибка компиляции."
     if diagnostic:
         message += "\n" + diagnostic

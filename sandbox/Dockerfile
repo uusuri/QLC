@@ -25,6 +25,7 @@ FROM ubuntu:24.04 AS runtime
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
   g++ \
+  gcc \
   python3 \
   time \
   && rm -rf /var/lib/apt/lists/*

@@ -5,16 +5,16 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        acid: "#c4ff00",
+        acid: "#ffffff",
         ink: "#0A0A0A",
-        panel: "#101210",
-        surface: "#101210",
-        "surface-raised": "#171A16",
-        line: "#32372E",
-        muted: "#A6A6A0",
-        ember: "#d7ff7d",
-        phosphor: "#c4ff00",
-        paper: "#F5F5EF",
+        panel: "#111111",
+        surface: "#111111",
+        "surface-raised": "#181818",
+        line: "#262626",
+        muted: "#9E9E9E",
+        ember: "#ffffff",
+        phosphor: "#ffffff",
+        paper: "#F2F2F2",
         cobalt: "#4433EE",
         coral: "#ff6652"
       },
@@ -25,7 +25,7 @@ const config: Config = {
       },
       boxShadow: {
         acid: "none",
-        "panel-inset": "inset 0 0 60px rgba(184, 255, 53, 0.03)",
+        "panel-inset": "inset 0 0 60px rgba(255, 255, 255, 0.03)",
         hud: "0 24px 80px rgba(0, 0, 0, 0.32)"
       },
       opacity: {

@@ -43,10 +43,10 @@ function getVariantClassName(variant: ButtonVariant) {
   }
 
   if (variant === "secondary") {
-    return "border border-[#66705D] bg-transparent text-paper hover:border-paper hover:bg-surface-raised";
+    return "border border-[#4B4B4B] bg-transparent text-paper hover:border-paper hover:bg-surface-raised";
   }
 
-  return "relative border border-phosphor bg-phosphor text-ink hover:border-white hover:bg-white";
+  return "relative border border-phosphor bg-transparent text-paper hover:border-phosphor hover:bg-phosphor hover:text-ink";
 }
 
 // Общий набор классов: рубленая геометрия, видимый focus, disabled/loading.

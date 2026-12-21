@@ -132,7 +132,7 @@ export function GraphAnimationEditor({ initial, onApply, onCancel }: {
     </div>
     {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
     <div className="flex flex-wrap gap-2">
-      <button type="button" className={button + " bg-acid text-ink"} onClick={() => {
+      <button type="button" className={button + " bg-acid/10 text-paper"} onClick={() => {
         try { graphFence(animation); setError(""); onApply(animation); } catch (error) { setError(error instanceof Error ? error.message : "Не удалось применить анимацию."); }
       }}>Вставить в теорию</button>
       <button type="button" className={button} onClick={onCancel}>Отмена</button>

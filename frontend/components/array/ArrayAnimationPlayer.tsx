@@ -24,22 +24,22 @@ export function ArrayFrame({ step, pointerRows = 1 }: { step: ArrayStep; pointer
         const highlighted = step.highlights.includes(index), swapping = step.swap?.includes(index);
         const outside = step.range && (index < step.range.from || index >= step.range.to);
         return <div key={index} className="min-w-0 text-center">
-          <div className="mb-1.5 h-5 font-mono text-xs text-[#9ca896]" aria-hidden="true">{boundary ? pointers.length ? index === -1 ? "−1" : "n" : "" : index}</div>
+          <div className="mb-1.5 h-5 font-mono text-xs text-[#9E9E9E]" aria-hidden="true">{boundary ? pointers.length ? index === -1 ? "−1" : "n" : "" : index}</div>
           <div aria-label={boundary ? pointers.length ? `Граница ${index}` : undefined : `Индекс ${index}, значение ${step.values[index]}${highlighted ? ", выделено" : ""}${swapping ? ", обмен" : ""}`}
             aria-hidden={boundary && !pointers.length ? true : undefined}
-            className={`flex h-14 items-center justify-center rounded-sm border px-1 font-mono text-base ${boundary ? pointers.length ? "border-dashed border-[#66705d] text-[#9ca896]" : "border-transparent text-transparent" : swapping ? "border-[#c6a0f6] bg-[#c6a0f6]/15 text-white" : highlighted ? "border-[#b8ff35] bg-[#b8ff35]/20 text-white" : outside ? "border-[#66705d]/30 text-[#6f796b]" : "border-[#66705d] text-white"}`}>
+            className={`flex h-14 items-center justify-center rounded-sm border px-1 font-mono text-base ${boundary ? pointers.length ? "border-dashed border-[#4B4B4B] text-[#9E9E9E]" : "border-transparent text-transparent" : swapping ? "border-[#c6a0f6] bg-[#c6a0f6]/15 text-white" : highlighted ? "border-[#ffffff] bg-[#ffffff]/20 text-white" : outside ? "border-[#4B4B4B]/30 text-[#6E6E6E]" : "border-[#4B4B4B] text-white"}`}>
             <span className="truncate" title={boundary ? undefined : String(step.values[index])}>{boundary ? pointers.length ? "∅" : "" : step.values[index] === "" ? JSON.stringify("") : String(step.values[index])}</span>
           </div>
-          <div className="mt-2 font-mono text-xs text-[#b8ff35]" style={{ minHeight: `${Math.max(pointerRows, pointers.length) * 1.25}rem` }}>
+          <div className="mt-2 font-mono text-xs text-[#ffffff]" style={{ minHeight: `${Math.max(pointerRows, pointers.length) * 1.25}rem` }}>
             {pointers.map(pointer => <div className="h-5 truncate" title={`${pointer.label} = ${pointer.index}`} key={pointer.label}><span aria-hidden="true">↑ </span>{pointer.label}<span className="sr-only"> = {pointer.index}</span></div>)}
           </div>
         </div>;
       })}
     </div>
     <div className="flex h-8 flex-wrap content-start justify-center gap-x-5 overflow-y-auto font-mono text-xs leading-4 [overflow-wrap:anywhere]" aria-label="Диапазон и обмен">
-      {step.range && <span className="text-[#9ca896]">[{step.range.from}, {step.range.to}){step.range.from === step.range.to ? " — пусто" : ""}</span>}
+      {step.range && <span className="text-[#9E9E9E]">[{step.range.from}, {step.range.to}){step.range.from === step.range.to ? " — пусто" : ""}</span>}
       {step.swap && <span className="text-[#c6a0f6]">Обмен: {step.swap[0]} ↔ {step.swap[1]}</span>}
-      {!step.values.length && <span className="text-[#9ca896]">Пустой массив</span>}
+      {!step.values.length && <span className="text-[#9E9E9E]">Пустой массив</span>}
     </div>
   </div>;
 }
@@ -78,8 +78,8 @@ export function ArrayAnimationPlayer({ animation }: { animation: ArrayAnimation 
     return () => { document.removeEventListener("visibilitychange", pause); preference.removeEventListener("change", reduceMotion); observer?.disconnect(); };
   }, []);
   const seek = (next: number) => { setPlaying(false); setIndex(next); };
-  const button = "min-h-11 rounded-sm border border-[#66705d] px-3 text-sm disabled:opacity-40";
-  return <section ref={container} className="not-prose grid min-w-0 gap-4 rounded-sm border border-line bg-[#101510] p-3 text-[#f1f5ec] sm:p-5" aria-label={`Массив: ${animation.title}`}>
+  const button = "min-h-11 rounded-sm border border-[#4B4B4B] px-3 text-sm disabled:opacity-40";
+  return <section ref={container} className="not-prose grid min-w-0 gap-4 rounded-sm border border-line bg-[#101010] p-3 text-[#F2F2F2] sm:p-5" aria-label={`Массив: ${animation.title}`}>
     <h3 className="min-w-0 text-lg font-semibold [overflow-wrap:anywhere]">{animation.title}</h3>
     <ArrayFrame step={step} pointerRows={pointerRows} />
     <p className="h-[4.5rem] min-w-0 overflow-y-auto whitespace-pre-line text-sm leading-6 [overflow-wrap:anywhere] focus-visible:outline-acid" tabIndex={0}
@@ -87,17 +87,17 @@ export function ArrayAnimationPlayer({ animation }: { animation: ArrayAnimation 
     <div className="flex flex-wrap items-center gap-2">
       <button className={button} type="button" onClick={() => seek(0)} disabled={index === 0 && !playing}>В начало</button>
       <button className={button} type="button" onClick={() => seek(index - 1)} disabled={index === 0}>Назад</button>
-      <button className={`${button} bg-[#b8ff35] text-[#101510]`} type="button" disabled={animation.steps.length < 2} onClick={() => {
+      <button className={`${button} bg-[#ffffff] text-[#101010]`} type="button" disabled={animation.steps.length < 2} onClick={() => {
         if (!playing && index === animation.steps.length - 1) setIndex(0);
         setPlaying(!playing);
       }}>{playing ? "Пауза" : "Воспроизвести"}</button>
       <button className={button} type="button" onClick={() => seek(index + 1)} disabled={index === animation.steps.length - 1}>Вперёд</button>
-      <select aria-label="Скорость анимации массива" className={`${button} bg-[#101510]`} value={duration} onChange={event => setDuration(Number(event.target.value))}>
+      <select aria-label="Скорость анимации массива" className={`${button} bg-[#101010]`} value={duration} onChange={event => setDuration(Number(event.target.value))}>
         <option value={3200}>0,5×</option><option value={1600}>1×</option><option value={800}>2×</option>
       </select>
     </div>
     <label className="flex items-center gap-3 text-sm"><span className="shrink-0">Шаг {index + 1} / {animation.steps.length}</span>
-      <input className="min-h-11 w-full min-w-0 accent-[#b8ff35]" type="range" min={0} max={animation.steps.length - 1} value={index}
+      <input className="min-h-11 w-full min-w-0 accent-[#ffffff]" type="range" min={0} max={animation.steps.length - 1} value={index}
         aria-label="Шаг анимации массива" onChange={event => seek(Number(event.target.value))} />
     </label>
   </section>;

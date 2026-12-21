@@ -6,6 +6,7 @@ import com.qlc.shared.model.enums.Verdict;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.ObjectMapper;
 
@@ -19,6 +20,79 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class DockerCodeRunnerIntegrationTest {
 
   private final DockerCodeRunner runner = new DockerCodeRunner(new ObjectMapper());
+
+  @ParameterizedTest
+  @EnumSource(Toolchain.class)
+  void runsEveryToolchainWithMultipleInputs(Toolchain toolchain) throws Exception {
+    String source = switch (toolchain) {
+      case CPP23 -> """
+          #include <iostream>
+          int main() { int a, b; std::cin >> a >> b; std::cout << a + b << '\\n'; }
+          """;
+      case C17 -> """
+          #include <stdio.h>
+          int main(void) { int a, b; scanf("%d%d", &a, &b); printf("%d\\n", a + b); }
+          """;
+      case JAVA21 -> """
+          import java.util.Scanner;
+          public class Main {
+            public static void main(String[] args) {
+              Scanner scanner = new Scanner(System.in);
+              System.out.println(scanner.nextInt() + scanner.nextInt());
+            }
+          }
+          """;
+      case PYTHON312, PYPY312 -> "a, b = map(int, input().split())\nprint(a + b)\n";
+      case RUST2021 -> """
+          use std::io::Read;
+          fn main() {
+            let mut input = String::new();
+            std::io::stdin().read_to_string(&mut input).unwrap();
+            let values: Vec<i64> = input.split_whitespace().map(|x| x.parse().unwrap()).collect();
+            println!("{}", values[0] + values[1]);
+          }
+          """;
+      case GO120 -> """
+          package main
+          import ("bufio"; "fmt"; "os")
+          func main() {
+            var a, b int
+            fmt.Fscan(bufio.NewReader(os.Stdin), &a, &b)
+            fmt.Println(a + b)
+          }
+          """;
+      case JAVASCRIPT_ES2022 -> """
+          const values = require('fs').readFileSync(0, 'utf8').trim().split(/\\s+/).map(Number);
+          console.log(values[0] + values[1]);
+          """;
+      case TYPESCRIPT5 -> """
+          declare const require: any;
+          declare const console: any;
+          const values: number[] = require('fs').readFileSync(0, 'utf8').trim().split(/\\s+/).map(Number);
+          console.log(values[0] + values[1]);
+          """;
+      case CSHARP_12 -> """
+          using System;
+          var parts = Console.ReadLine()!.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+          Console.WriteLine(int.Parse(parts[0]) + int.Parse(parts[1]));
+          """;
+      case PHP81 -> """
+          <?php
+          $parts = preg_split('/\\s+/', trim(fgets(STDIN)));
+          echo (int)$parts[0] + (int)$parts[1], "\\n";
+          """;
+    };
+    DockerRunnerResult result = runner.run(new RunRequest(
+        source,
+        "[{\"input\":\"2 3\\n\",\"output\":\"5\\n\"},"
+            + "{\"input\":\"-10 4\\n\",\"output\":\"-6\\n\"}]",
+        65_536, Duration.ofSeconds(2), 4_096, toolchain));
+
+    assertEquals(Verdict.AC, result.verdict(), toolchain + ": " + result.safeMessage());
+    assertEquals(2, result.passedTests());
+    assertEquals(2, result.totalTests());
+    assertTrue(result.memoryUsedKb() > 0);
+  }
 
   @ParameterizedTest
   @ValueSource(strings = {"PYTHON312", "PYPY312"})

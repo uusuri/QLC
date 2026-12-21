@@ -559,7 +559,7 @@ public class CourseService {
         new ArrayList<>(t.getHints()));
   }
 
-  private LearnerTaskDTO mapToLearnerTaskDTO(Task task) {
+  public LearnerTaskDTO mapToLearnerTaskDTO(Task task) {
     String language = null;
     String starterCode = null;
     String templateCode = null;

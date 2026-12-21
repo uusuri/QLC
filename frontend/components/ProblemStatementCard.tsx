@@ -26,11 +26,11 @@ export function ProblemStatementCard({ label, title, condition, input, output, c
     <section
       aria-label={label}
       data-problem-statement=""
-      className={`min-w-0 w-full max-w-[74ch] overflow-hidden rounded border ${border} ${paper ? "bg-[#f6f6ef] text-ink" : "bg-white/[0.025] text-white"} ${paperTypography} [&_.kit-markdown]:gap-3 [&_p]:leading-7 [&_pre]:p-3`}
+      className={`min-w-0 w-full max-w-[74ch] overflow-hidden rounded border ${border} ${paper ? "bg-[#F2F2F2] text-ink" : "bg-white/[0.025] text-white"} ${paperTypography} [&_.kit-markdown]:gap-3 [&_p]:leading-7 [&_pre]:p-3`}
     >
       <div className={`${sectionClass} pb-5 sm:pb-5`}>
         <div className="mb-4 flex min-w-0 items-start gap-3">
-          <span aria-hidden="true" className={`mt-1 h-5 w-0.5 shrink-0 ${paper ? "bg-[#778900]" : "bg-acid"}`} />
+          <span aria-hidden="true" className={`mt-1 h-5 w-0.5 shrink-0 ${paper ? "bg-[#777777]" : "bg-acid"}`} />
           <h3 className="min-w-0 text-xl font-semibold leading-7 tracking-[-0.02em] [overflow-wrap:anywhere]">{title}</h3>
         </div>
         <h4 className="sr-only">Условие</h4>

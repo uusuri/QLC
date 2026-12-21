@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+exec /usr/bin/dotnet build /usr/local/lib/qlc/csharp/qlc.csproj \
+  --nologo \
+  --disable-build-servers \
+  -p:BaseIntermediateOutputPath=/tmp/obj/ \
+  -p:MSBuildProjectExtensionsPath=/tmp/obj/ \
+  -p:RestorePackagesPath=/tmp/nuget/ \
+  -p:OutputPath=/work/out/ \
+  -p:AppendTargetFrameworkToOutputPath=false \
+  -p:AppendRuntimeIdentifierToOutputPath=false \
+  -p:UseAppHost=false \
+  -p:UseSharedCompilation=false \
+  -p:NuGetAudit=false

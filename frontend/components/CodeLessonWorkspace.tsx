@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 // API-запросы идут только через service layer.
 import {
+  createContestSubmission,
   createSubmission,
   getSubmission
 } from "@/services/api";
@@ -79,24 +80,24 @@ function defineQlcMonacoTheme(monaco: Monaco) {
     inherit: true,
     colors: {
       "editor.background": "#0a0a0a",
-      "editor.foreground": "#e8ece8",
-      "editorCursor.foreground": "#c4ff00",
-      "editor.lineHighlightBackground": "#171a10",
-      "editorLineNumber.activeForeground": "#c4ff00",
-      "editorLineNumber.foreground": "#89968d",
-      "editor.selectionBackground": "#314615",
-      "editor.inactiveSelectionBackground": "#222f14",
-      "editorIndentGuide.background1": "#202a22",
-      "editorIndentGuide.activeBackground1": "#4d6c23"
+      "editor.foreground": "#E8E8E8",
+      "editorCursor.foreground": "#ffffff",
+      "editor.lineHighlightBackground": "#1A1A1A",
+      "editorLineNumber.activeForeground": "#ffffff",
+      "editorLineNumber.foreground": "#909090",
+      "editor.selectionBackground": "#3A3A3A",
+      "editor.inactiveSelectionBackground": "#222222",
+      "editorIndentGuide.background1": "#202020",
+      "editorIndentGuide.activeBackground1": "#5A5A5A"
     },
     rules: [
-      { token: "comment", foreground: "89968d" },
-      { token: "keyword", foreground: "c4ff00" },
+      { token: "comment", foreground: "909090" },
+      { token: "keyword", foreground: "ffffff" },
       { token: "string", foreground: "f6c177" },
       { token: "number", foreground: "8bd5ca" },
       { token: "type.identifier", foreground: "8aadf4" },
-      { token: "identifier", foreground: "e8ece8" },
-      { token: "delimiter", foreground: "bac5bb" }
+      { token: "identifier", foreground: "E8E8E8" },
+      { token: "delimiter", foreground: "C0C0C0" }
     ]
   });
 }
@@ -143,6 +144,8 @@ type CodeLessonWorkspaceProps = {
   task: LearnerTaskDto;
   selectedLanguage?: SubmissionLanguage | null;
   demo?: boolean;
+  contestId?: number;
+  contestPosition?: number;
   onSubmissionStart?: () => void;
   onAccepted?: (taskId: number) => void;
 };
@@ -457,13 +460,18 @@ function formatResultSummary(response: SubmissionResponseDto, verdict: string) {
 }
 
 // CodeLessonWorkspace объединяет editor и submission lifecycle.
-export function CodeLessonWorkspace({ task, selectedLanguage, demo = false, onSubmissionStart, onAccepted }: CodeLessonWorkspaceProps) {
+export function CodeLessonWorkspace({ task, selectedLanguage, demo = false, contestId, contestPosition, onSubmissionStart, onAccepted }: CodeLessonWorkspaceProps) {
   const { user: authUser } = useAuth();
+  const contestMode = contestId !== undefined && contestPosition !== undefined;
   const taskVersion = task.testSetVersion ?? 1;
   const language = selectedLanguage ?? task.language ?? "CPP23";
-  const draftKey = `qlc:draft:user:${authUser?.id ?? "anonymous"}:task:${task.id}:v${taskVersion}:${language}`;
-  const lastSubmissionKey = `qlc:last-submission:user:${authUser?.id ?? "anonymous"}:task:${task.id}:v${taskVersion}:${language}`;
-  const legacyDraftKey = language === (task.language ?? "CPP23") ? `qlc:draft:task:${task.id}:v${taskVersion}` : null;
+  const userKey = authUser?.id ?? "anonymous";
+  const contestKey = contestMode ? `contest:${contestId}:position:${contestPosition}:` : "";
+  const draftKey = `qlc:${contestKey}draft:user:${userKey}:task:${task.id}:v${taskVersion}:${language}`;
+  const lastSubmissionKey = `qlc:${contestKey}last-submission:user:${userKey}:task:${task.id}:v${taskVersion}:${language}`;
+  const legacyDraftKey = !contestMode && language === (task.language ?? "CPP23")
+    ? `qlc:draft:task:${task.id}:v${taskVersion}`
+    : null;
   const initialCode = useMemo(() => getInitialCode(task, language), [task, language]);
   const [currentPath, setCurrentPath] = useState("/");
   const [source, setSource] = useState("");
@@ -557,7 +565,8 @@ export function CodeLessonWorkspace({ task, selectedLanguage, demo = false, onSu
 
           if (response.verdict === "AC" && response.taskId === task.id) {
             onAccepted?.(task.id);
-            window.dispatchEvent(new Event("qlc:learning-updated"));
+            // Контестные решения не меняют общий прогресс и рейтинг.
+            if (!contestMode) window.dispatchEvent(new Event("qlc:learning-updated"));
           }
 
           if (!isTerminalPhase(nextPhase)) {
@@ -577,7 +586,7 @@ export function CodeLessonWorkspace({ task, selectedLanguage, demo = false, onSu
 
       void tick();
     },
-    [onAccepted, task.id]
+    [contestMode, onAccepted, task.id]
   );
 
   // Отправляет текущее решение.
@@ -597,14 +606,13 @@ export function CodeLessonWorkspace({ task, selectedLanguage, demo = false, onSu
     onSubmissionStart?.();
 
     try {
-      const created = await createSubmission(
-        task.id,
-        {
-          language,
-          sourceCode: source
-        },
-        controller.signal
-      );
+      const payload = {
+        language,
+        sourceCode: source
+      };
+      const created = contestMode
+        ? await createContestSubmission(contestId, contestPosition, payload, controller.signal)
+        : await createSubmission(task.id, payload, controller.signal);
 
       window.localStorage.setItem(lastSubmissionKey, created.id);
       setLastSubmissionId(created.id);
@@ -667,9 +675,9 @@ export function CodeLessonWorkspace({ task, selectedLanguage, demo = false, onSu
   };
 
   return <div className="kit-workspace grid min-w-0 gap-6">
-    <Tabs<"editor" | "history"> activeValue={workspaceView} onChange={setWorkspaceView}
-      items={[{ value: "editor", label: "Решение" }, { value: "history", label: "Мои попытки" }]} />
-    <div className={workspaceView === "editor" ? "grid min-w-0 gap-6" : "hidden"}>
+    {!contestMode && <Tabs<"editor" | "history"> activeValue={workspaceView} onChange={setWorkspaceView}
+      items={[{ value: "editor", label: "Решение" }, { value: "history", label: "Мои попытки" }]} />}
+    <div className={contestMode || workspaceView === "editor" ? "grid min-w-0 gap-6" : "hidden"}>
     <Panel className="kit-editor-panel">
       <PanelHeader><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl">Ваше решение</h2><span className="font-mono text-xs text-muted">{languageInfo.label} · {languageInfo.file}</span></div><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted">Черновик сохраняется на этом устройстве</p><button className="min-h-11 text-xs text-muted hover:text-paper" disabled={isBusy} onClick={() => resetDialogRef.current?.showModal()} type="button">Сбросить код</button></div></PanelHeader>
       <PanelBody className="!pt-0">
@@ -681,7 +689,8 @@ export function CodeLessonWorkspace({ task, selectedLanguage, demo = false, onSu
         {sourceTooLarge && <p className="mt-2 text-sm text-[#FF8074]" role="alert">Код превышает допустимый размер.</p>}
         {!trimmedSource && <p className="mt-2 text-xs text-muted">Введите решение перед отправкой.</p>}
         <CodeRunPanel key={draftKey} taskId={task.id} statement={task.statementMd ?? ""} language={language}
-          source={source} disabled={!canSubmit || !draftLoaded || demo}>
+          source={source} disabled={!canSubmit || !draftLoaded || demo}
+          contestId={contestId} contestPosition={contestPosition}>
           {authUser ? <Button disabled={!canSubmit} loading={submission.phase === "submitting"} onClick={handleSubmit}>{isBusy ? "Отправляем решение" : demo ? "Отправить демо" : "Проверить решение"} →</Button> : <ButtonLink href={loginHref}>Войти и отправить решение →</ButtonLink>}
           {lastSubmissionId && <Button disabled={!authUser || isBusy} onClick={handleResume} variant="secondary">Обновить статус</Button>}
         </CodeRunPanel>
@@ -695,7 +704,7 @@ export function CodeLessonWorkspace({ task, selectedLanguage, demo = false, onSu
     <TaskHints taskId={task.id} hints={task.hints ?? []} layout="panel" />
     <dialog className="kit-dialog" ref={resetDialogRef}><h2>Сбросить код?</h2><p>Текущий черновик будет заменён стартовым кодом задачи. Это действие нельзя отменить.</p><div className="flex flex-wrap gap-3"><Button autoFocus onClick={() => resetDialogRef.current?.close()} variant="secondary">Сохранить черновик</Button><Button onClick={handleResetDraft} variant="danger">Сбросить код</Button></div></dialog>
     </div>
-    {workspaceView === "history" && <SubmissionHistory task={task} language={language}
+    {!contestMode && workspaceView === "history" && <SubmissionHistory task={task} language={language}
       refreshKey={`${submission.submissionId ?? ""}:${submission.phase}`} restoreDisabled={isBusy || !draftLoaded} onRestore={requestRestore} />}
     <dialog ref={restoreDialogRef} className="kit-dialog" aria-labelledby="restore-draft-title" onClose={() => setRestoreCandidate(null)}>
       <h2 id="restore-draft-title">Заменить текущий код?</h2>

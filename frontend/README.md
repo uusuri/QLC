@@ -123,7 +123,6 @@ Monaco Editor подключен через `@monaco-editor/react` client-only. 
 - `getStaticCourseCatalog()` — статичный каталог только для будущих локальных fallback/debug-сценариев, не основной источник для `/` и `/checkout`.
 - `getStudentProfile()` — анонимный профиль студента, прогресс и купленные/активные курсы.
 - `getPaymentMethods()` — Telegram Stars как основной метод и crypto как будущий шлюз; платежного backend endpoint пока нет.
-- `getLoginNotes()` — тезисы для экрана входа.
 
 Auth (`registerUser`, `loginUser`, `getCurrentUser`) больше не использует frontend-моки: frontend отправляет реальные JWT на `POST /api/auth/register`, `POST /api/auth/login` и `GET /api/auth/me`.
 

@@ -20,6 +20,15 @@ const nextConfig: NextConfig = {
       }
     ]
   },
+  async redirects() {
+    return [
+      {
+        source: "/courses",
+        destination: "/",
+        permanent: false
+      }
+    ];
+  },
   async headers() {
     return [
       {

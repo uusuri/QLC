@@ -51,7 +51,7 @@ class SubmissionServiceTest {
   private TaskAccessService taskAccess;
 
   @Mock
-  private com.qlc.shared.services.ExperienceService experience;
+  private com.qlc.shared.services.RatingService ratings;
 
   @InjectMocks
   private SubmissionService submissionService;
@@ -296,6 +296,22 @@ class SubmissionServiceTest {
     }
 
     @Test
+    @DisplayName("SUCCESS: Should include the rating awarded for the accepted submission")
+    void getSubmissionById_FinishedAc_ReturnsAwardedRating() {
+      baseSubmission.setStatus(SubmissionStatus.FINISHED);
+      baseSubmission.setVerdict(Verdict.AC);
+      com.qlc.shared.model.entities.User owner = new com.qlc.shared.model.entities.User();
+      owner.setId(7L);
+      baseSubmission.setUser(owner);
+      when(submissionRepository.findResultById(submissionId)).thenReturn(Optional.of(toResult(baseSubmission)));
+      when(ratings.awardedForSubmission(7L, 42L, submissionId)).thenReturn(100);
+
+      SubmissionResponse response = submissionService.getSubmissionById(submissionId, 7L, false);
+
+      assertEquals(100, response.awardedRating());
+    }
+
+    @Test
     @DisplayName("SUCCESS: Should handle intermediate COMPILING state where verdict and metrics are still null")
     void getSubmissionById_InProcessing_ReturnsNullVerdictAndMetrics() {
       // Arrange
@@ -369,7 +385,8 @@ class SubmissionServiceTest {
           submission.getExecutionTime(),
           submission.getMemoryUsed(),
           submission.getSafeMessage(),
-          submission.getCreatedAt());
+          submission.getCreatedAt(),
+          submission.getContestId());
     }
   }
 }

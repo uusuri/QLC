@@ -5,7 +5,12 @@ const ts = require("typescript");
 const cache = new Map();
 
 // Scoped loader: compile local modules without installing global require hooks.
-module.exports = function loadTs(filename) {
+function resolveFile(base) {
+  const dependency = [base + ".ts", base + ".tsx", path.join(base, "index.ts"), path.join(base, "index.tsx")].find(existsSync);
+  return dependency ? loadTs(dependency) : null;
+}
+
+function loadTs(filename) {
   filename = path.resolve(filename);
   if (cache.has(filename)) return cache.get(filename).exports;
   const compiled = new Module(filename, module);
@@ -14,9 +19,12 @@ module.exports = function loadTs(filename) {
   const nativeRequire = compiled.require.bind(compiled);
   compiled.require = specifier => {
     if (specifier.startsWith(".")) {
-      const base = path.resolve(path.dirname(filename), specifier);
-      const dependency = [base + ".ts", base + ".tsx"].find(existsSync);
-      if (dependency) return loadTs(dependency);
+      const resolved = resolveFile(path.resolve(path.dirname(filename), specifier));
+      if (resolved) return resolved;
+    }
+    if (specifier.startsWith("@/")) {
+      const resolved = resolveFile(path.resolve(__dirname, "..", specifier.slice(2)));
+      if (resolved) return resolved;
     }
     return nativeRequire(specifier);
   };
@@ -24,4 +32,6 @@ module.exports = function loadTs(filename) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, esModuleInterop: true }
   }).outputText, filename);
   return compiled.exports;
-};
+}
+
+module.exports = loadTs;

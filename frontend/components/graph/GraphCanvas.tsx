@@ -20,14 +20,14 @@ export function GraphCanvas({ animation, step, progress = 1, selectedNode, onSel
     onMoveNode?.(node.id, Math.round(Math.max(node.radius + 4, Math.min(796 - node.radius, point.x))),
       Math.round(Math.max(node.radius + 4, Math.min(436 - node.radius, point.y))));
   };
-  return <svg ref={svg} viewBox="0 0 800 440" className="block w-full min-w-0 rounded-sm border border-[#394435] bg-[#101510]"
+  return <svg ref={svg} viewBox="0 0 800 440" className="block w-full min-w-0 rounded-sm border border-[#3A3A3A] bg-[#101010]"
     role={onMoveNode ? "group" : "img"} aria-label={`${animation.title}. ${step.caption}`}>
-    <defs><marker id={marker} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#afbeaa" /></marker></defs>
+    <defs><marker id={marker} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#B0B0B0" /></marker></defs>
     {step.edges.map(edge => {
       const geometry = geometries.get(edge.id)!, label = geometry.point(.5);
-      return <g key={edge.id}><path d={geometry.path} fill="none" stroke={edge.id === step.trace?.edge ? "#b8ff35" : step.visitedEdges.includes(edge.id) ? "#66cfc6" : "#afbeaa"}
+      return <g key={edge.id}><path d={geometry.path} fill="none" stroke={edge.id === step.trace?.edge ? "#ffffff" : step.visitedEdges.includes(edge.id) ? "#66cfc6" : "#B0B0B0"}
         strokeWidth={edge.id === step.trace?.edge ? 4 : 2} markerEnd={edge.directed ? `url(#${marker})` : undefined} />
-        {edge.label && <text x={label.x} y={label.y - 12} textAnchor="middle" fill="#f1f5ec" fontSize="16" paintOrder="stroke" stroke="#101510" strokeWidth="4">{edge.label}</text>}</g>;
+        {edge.label && <text x={label.x} y={label.y - 12} textAnchor="middle" fill="#F2F2F2" fontSize="16" paintOrder="stroke" stroke="#101010" strokeWidth="4">{edge.label}</text>}</g>;
     })}
     {animation.nodes.map(node => <g key={node.id} role={onSelectNode ? "button" : undefined} tabIndex={onSelectNode ? 0 : undefined}
       aria-label={onSelectNode ? `Вершина ${node.label}` : undefined} aria-pressed={onSelectNode ? selectedNode === node.id : undefined}
@@ -37,15 +37,15 @@ export function GraphCanvas({ animation, step, progress = 1, selectedNode, onSel
       onPointerUp={onMoveNode ? event => { dragging.current = null; event.currentTarget.releasePointerCapture(event.pointerId); } : undefined}
       onPointerCancel={() => { dragging.current = null; }}
       onKeyDown={onSelectNode ? event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onSelectNode(node.id); } } : undefined}>
-      <circle cx={node.x} cy={node.y} r={node.radius} fill={step.activeNodes.includes(node.id) ? "#b8ff35" : "#243326"}
-        fillOpacity={node.radius > 50 ? .3 : 1} stroke={selectedNode === node.id ? "#fff" : step.activeNodes.includes(node.id) ? "#b8ff35" : "#819479"}
+      <circle cx={node.x} cy={node.y} r={node.radius} fill={step.activeNodes.includes(node.id) ? "#ffffff" : "#262626"}
+        fillOpacity={node.radius > 50 ? .3 : 1} stroke={selectedNode === node.id ? "#fff" : step.activeNodes.includes(node.id) ? "#ffffff" : "#808080"}
         strokeWidth={selectedNode === node.id ? 4 : 2} />
-      <text x={node.x} y={node.y + 6} textAnchor="middle" fill={step.activeNodes.includes(node.id) && node.radius <= 50 ? "#101510" : "#f1f5ec"} fontSize="18" fontWeight="600">
+      <text x={node.x} y={node.y + 6} textAnchor="middle" fill={step.activeNodes.includes(node.id) && node.radius <= 50 ? "#101010" : "#F2F2F2"} fontSize="18" fontWeight="600">
         {node.label.length > 12 ? `${node.label.slice(0, 11)}…` : node.label}<title>{node.label}</title>
       </text>
       {step.pointers.filter(pointer => pointer.node === node.id).map((pointer, index) => <text key={index} x={node.x} y={node.y + node.radius + 22 + index * 18}
-        textAnchor="middle" fontSize="15" fill="#b8ff35" paintOrder="stroke" stroke="#101510" strokeWidth="3">{pointer.label}</text>)}
+        textAnchor="middle" fontSize="15" fill="#ffffff" paintOrder="stroke" stroke="#101010" strokeWidth="3">{pointer.label}</text>)}
     </g>)}
-    {tracePoint && <circle data-graph-tracer="true" cx={tracePoint.x} cy={tracePoint.y} r="8" fill="#fff" stroke="#b8ff35" strokeWidth="3" pointerEvents="none" />}
+    {tracePoint && <circle data-graph-tracer="true" cx={tracePoint.x} cy={tracePoint.y} r="8" fill="#fff" stroke="#ffffff" strokeWidth="3" pointerEvents="none" />}
   </svg>;
 }

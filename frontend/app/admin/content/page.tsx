@@ -12,7 +12,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { AdminGuard } from "@/components/AdminGuard";
 import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
 import {
   createAdminCourse,
   createAdminLesson,
@@ -1184,8 +1183,7 @@ export default function AdminContentPage() {
   return (
     <AdminGuard>
       <main className="kit-shell kit-admin">
-      <SiteHeader compact />
-      <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col">
+            <div className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col">
         <section className="relative mt-4 flex-1 border border-line bg-ink" id="main-content" tabIndex={-1}>
           <header className="grid gap-4 border-b border-line bg-surface p-4 text-paper sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-6">
             <div>
@@ -1424,10 +1422,9 @@ export default function AdminContentPage() {
                             }
                             value={taskForm.language}
                           >
-                            <option value="CPP23">C++23</option>
-                            <option value="JAVA21">Java 21</option>
-                            <option value="PYTHON312">Python 3.12 (CPython)</option>
-                            <option value="PYPY312">PyPy 3.12</option>
+                            {COURSE_LANGUAGES.map(item => (
+                              <option key={item.id} value={item.id}>{item.label}</option>
+                            ))}
                           </select>
                         </label>
                         <TextArea
@@ -1548,7 +1545,7 @@ export default function AdminContentPage() {
                               >
                                 <input
                                   checked={taskForm.correctOptionIndexes.includes(index)}
-                                  className="mt-0.5 accent-[#c4ff00]"
+                                  className="mt-0.5 accent-[#ffffff]"
                                   onChange={(event) =>
                                     setTaskForm((current) => ({
                                       ...current,

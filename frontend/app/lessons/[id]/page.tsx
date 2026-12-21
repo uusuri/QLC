@@ -6,12 +6,11 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { CourseLanguageControl } from "@/components/CourseLanguageControl";
-import { codeExecutionLimits } from "@/components/courseLanguages";
+import { codeExecutionLimits, isLanguageRunnable } from "@/components/courseLanguages";
 import { AddToCartButton } from "@/components/AddToCartButton";
 import { InstantAnswerWorkspace } from "@/components/InstantAnswerWorkspace";
 import { PageState } from "@/components/PageState";
 import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
 import { AdaptiveTheory } from "@/components/AdaptiveTheory";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
 import { TaskHints } from "@/components/TaskHints";
@@ -176,9 +175,6 @@ export default function LessonPage() {
               <AddToCartButton courseId={courseId} courseSlug={`course-${view.course.id}`} />
             ) : null;
           })()}
-          <ButtonLink href="/" variant="secondary">
-            К каталогу
-          </ButtonLink>
         </div>
       </PageState>
     );
@@ -195,7 +191,7 @@ export default function LessonPage() {
         primaryTask.timeLimitMs, primaryTask.memoryLimitKb)
     : null;
 
-  return <div className="kit-shell"><SiteHeader compact /><main className="kit-page" id="main-content" tabIndex={-1}>
+  return <div className="kit-shell"><main className="kit-page" id="main-content" tabIndex={-1}>
     <nav aria-label="Навигация по уроку" className="flex flex-wrap justify-between gap-4 text-sm text-muted"><Link className="qlc-text-link" href={`/courses/${courseSlug}`}>← {view.course.name}</Link><Link className="qlc-text-link" href="/profile">Моё обучение ↗</Link></nav>
     <header className="kit-lesson-header">
       <h1 className="break-words">{view.lesson.name}</h1>
@@ -211,14 +207,14 @@ export default function LessonPage() {
     <section className={activeSection === "practice" ? "py-6" : "hidden"} aria-label="Практика урока">
       <PracticeContent key={view.lesson.id} active={activeSection === "practice"}>
       {!primaryTask ? <Alert title="Задачи скоро появятся" tone="neutral">К этому уроку пока не добавлены задачи. Материал доступен для изучения.</Alert> : <>
-        {view.tasks.length > 1 && <nav aria-label="Выбор задачи" className="mb-6 flex flex-wrap gap-2">{view.tasks.map((task, i) => <button key={task.id} className={`flex min-h-11 max-w-full items-center gap-3 rounded-sm border px-4 py-2 text-sm ${primaryTask.id === task.id ? "border-acid text-acid" : "border-[#66705D] text-muted"}`} aria-pressed={primaryTask.id === task.id} onClick={() => { setSelectedTaskId(task.id); setTaskView("task"); }} type="button"><span className="leading-none">{getTaskTitle(task, i)}</span><TaskDifficulty value={task.difficulty ?? 1} level={view.module.level} />{acceptedTaskIds.includes(task.id) && <span className="leading-none text-acid" aria-label="Решено">✓</span>}</button>)}</nav>}
+        {view.tasks.length > 1 && <nav aria-label="Выбор задачи" className="mb-6 flex flex-wrap gap-2">{view.tasks.map((task, i) => <button key={task.id} className={`flex min-h-11 max-w-full items-center gap-3 rounded-sm border px-4 py-2 text-sm ${primaryTask.id === task.id ? "border-acid text-acid" : "border-[#4B4B4B] text-muted"}`} aria-pressed={primaryTask.id === task.id} onClick={() => { setSelectedTaskId(task.id); setTaskView("task"); }} type="button"><span className="leading-none">{getTaskTitle(task, i)}</span><TaskDifficulty value={task.difficulty ?? 1} level={view.module.level} />{acceptedTaskIds.includes(task.id) && <span className="leading-none text-acid" aria-label="Решено">✓</span>}</button>)}</nav>}
         {primaryTask.taskType === "CODE" && <Tabs className="kit-mobile-task-tabs" activeValue={taskView} onChange={setTaskView} items={[{value:"task",label:"Задача"},{value:"code",label:"Код"},{value:"result",label:"Результат"}]} />}
         <div className={primaryTask.taskType === "CODE" ? "kit-task-grid" : "grid gap-6"} data-view={taskView}>
           <section className="kit-task-statement"><header className="flex items-center justify-between gap-4 border-b border-line p-5"><h2 className="text-xl">Условие задачи</h2><TaskDifficulty value={primaryTask.difficulty ?? 1} level={view.module.level} /></header><div className="grid gap-6 p-5"><SafeMarkdown markdown={primaryTask.statementMd || "Условие задачи пока пусто."} />
           {primaryTask.taskType === "CODE" && codeLimits && <dl className="grid gap-3 border-t border-line pt-5 text-xs text-muted">{codeLimits.timeMs !== null && <div className="flex justify-between gap-3"><dt>Время</dt><dd>{codeLimits.timeMs} мс</dd></div>}{codeLimits.memoryKb !== null && <div className="flex justify-between gap-3"><dt>Память</dt><dd>{codeLimits.memoryKb} КБ</dd></div>}{primaryTask.outputLimitKb !== null && <div className="flex justify-between gap-3"><dt>Размер вывода</dt><dd>{primaryTask.outputLimitKb} КБ</dd></div>}</dl>}
           {primaryTask.taskType !== "CODE" && <TaskHints key={primaryTask.id} taskId={primaryTask.id} hints={primaryTask.hints ?? []} />}
           </div></section>
-          {primaryTask.taskType === "CODE" ? (view.course.multilingual && !selectedLanguage ? <p className="p-6 text-muted">Выберите язык решений, чтобы открыть редактор.</p> : <CodeLessonWorkspace key={`${primaryTask.id}:${primaryTask.testSetVersion ?? 1}:${selectedLanguage ?? primaryTask.language}`} task={primaryTask} selectedLanguage={view.course.multilingual ? selectedLanguage : null} demo={Boolean(view.course.multilingual && selectedLanguage && !["CPP23", "JAVA21", "PYTHON312", "PYPY312"].includes(selectedLanguage))} onAccepted={markAccepted} onSubmissionStart={() => setTaskView("result")} />) : <InstantAnswerWorkspace key={primaryTask.id} task={primaryTask} onAccepted={markAccepted} />}
+          {primaryTask.taskType === "CODE" ? (view.course.multilingual && !selectedLanguage ? <p className="p-6 text-muted">Выберите язык решений, чтобы открыть редактор.</p> : <CodeLessonWorkspace key={`${primaryTask.id}:${primaryTask.testSetVersion ?? 1}:${selectedLanguage ?? primaryTask.language}`} task={primaryTask} selectedLanguage={view.course.multilingual ? selectedLanguage : null} demo={Boolean(view.course.multilingual && selectedLanguage && !isLanguageRunnable(selectedLanguage))} onAccepted={markAccepted} onSubmissionStart={() => setTaskView("result")} />) : <InstantAnswerWorkspace key={primaryTask.id} task={primaryTask} onAccepted={markAccepted} />}
         </div>
         {taskAccepted && <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-6">
           <p className="text-sm text-acid">✓ Задача решена</p>

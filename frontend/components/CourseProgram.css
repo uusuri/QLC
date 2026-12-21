@@ -1,4 +1,3 @@
-.kit-course-shell .kit-header-inner { min-height:64px; }
 .kit-course-page { padding-top:24px; padding-bottom:48px; }
 .kit-curriculum { scroll-margin-top:84px; }
 .kit-course-heading { display:flex; align-items:center; justify-content:space-between; gap:16px 32px; margin:18px 0 28px; }
@@ -55,7 +54,6 @@ a.kit-course-task-name:hover,.kit-course-material:hover { color:var(--acid); tex
   .kit-course-search { flex-basis:260px; }
 }
 @media (max-width:767px) {
-  .kit-course-shell .kit-header-inner { min-height:56px; }
   .kit-course-page { padding-top:16px; }
   .kit-course-heading { flex-direction:column; gap:14px; margin:14px 0 18px; }
   .kit-course-heading h1 { font-size:23px; }

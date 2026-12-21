@@ -50,15 +50,15 @@ class CodeRunIntegrationTest {
     when(store.enqueue(any())).thenReturn(1L);
   }
 
-  @Test void acceptsPublicTestsWithoutWritingSubmissionsOrExperience() throws Exception {
-    long submissions = count("Submission"), experience = count("TaskExperience");
+  @Test void acceptsPublicTestsWithoutWritingSubmissionsOrRating() throws Exception {
+    long submissions = count("Submission"), ratings = count("TaskRating");
     mvc.perform(post("/api/tasks/{id}/runs", task.getId()).with(user(UserDetailsImpl.build(learner)))
         .contentType("application/json").content(payload))
         .andExpect(status().isAccepted()).andExpect(jsonPath("status").value("QUEUED"))
         .andExpect(header().string("Cache-Control", "private, no-store"))
         .andExpect(jsonPath("sourceCode").doesNotExist()).andExpect(jsonPath("testCases").doesNotExist());
     assertThat(count("Submission")).isEqualTo(submissions);
-    assertThat(count("TaskExperience")).isEqualTo(experience);
+    assertThat(count("TaskRating")).isEqualTo(ratings);
     verify(store).enqueue(argThat(job -> job.tests().equals(List.of(new CodeRunJob.TestCase("", null)))));
   }
 

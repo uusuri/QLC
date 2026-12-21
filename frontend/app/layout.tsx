@@ -4,6 +4,9 @@ import type { Metadata } from "next";
 // AuthProvider дает всем client-компонентам доступ к текущему пользователю.
 import { AuthProvider } from "@/components/AuthProvider";
 
+// TopAccount показывает вход/профиль вверху страниц (кроме страниц авторизации).
+import { TopAccount } from "@/components/TopAccount";
+
 // Подключаем глобальные стили один раз на все приложение.
 import "katex/dist/katex.min.css";
 import "./globals.css";
@@ -31,7 +34,10 @@ export default function RootLayout({
         <a className="qlc-skip-link" href="#main-content">
           Перейти к основному содержимому
         </a>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <TopAccount />
+          {children}
+        </AuthProvider>
       </body>
     </html>
   );

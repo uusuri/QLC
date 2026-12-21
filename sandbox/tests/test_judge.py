@@ -5,6 +5,8 @@ import tempfile
 import unittest
 import io
 import json
+import sys
+from types import SimpleNamespace
 from contextlib import redirect_stdout
 
 
@@ -58,6 +60,38 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(0, calls)
         self.assertEqual("CE", result["verdict"])
         self.assertEqual([], result["tests"])
+
+    def test_compile_diagnostic_prefers_stderr_and_falls_back_to_stdout(self):
+        stderr_script = "import sys; sys.stdout.write('out <msg>\\n'); sys.stderr.write('err <msg>\\n'); sys.exit(1)"
+        with tempfile.TemporaryDirectory() as directory, patch.object(judge, "WORK_DIRECTORY", Path(directory)):
+            self.assertEqual(
+                (False, "Ошибка компиляции.\nerr <msg>"),
+                judge.compile_source([sys.executable, "-c", stderr_script]),
+            )
+
+        stdout_script = "import sys; sys.stdout.write('out <msg>\\n'); sys.stderr.write('   \\n'); sys.exit(1)"
+        with tempfile.TemporaryDirectory() as directory, patch.object(judge, "WORK_DIRECTORY", Path(directory)):
+            self.assertEqual(
+                (False, "Ошибка компиляции.\nout <msg>"),
+                judge.compile_source([sys.executable, "-c", stdout_script]),
+            )
+
+    def test_compile_diagnostic_from_stdout_is_bounded_to_16_kb(self):
+        script = "import sys; sys.stdout.write('a' * 20000); sys.exit(1)"
+        with tempfile.TemporaryDirectory() as directory, patch.object(judge, "WORK_DIRECTORY", Path(directory)):
+            compiled, message = judge.compile_source([sys.executable, "-c", script])
+        self.assertFalse(compiled)
+        self.assertEqual(
+            "Ошибка компиляции.\n" + "a" * judge.MAX_DIAGNOSTIC_BYTES + "\n[diagnostic truncated]",
+            message,
+        )
+
+    def test_compile_source_uses_90_second_timeout(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(judge, "WORK_DIRECTORY", Path(directory)), \
+                patch.object(judge.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as run:
+            self.assertEqual((True, ""), judge.compile_source(["true"]))
+            self.assertEqual(90, judge.COMPILE_TIMEOUT_SECONDS)
+            self.assertEqual(90, run.call_args.kwargs["timeout"])
 
     def test_custom_output_is_bounded_without_stripping_newlines(self):
         with tempfile.TemporaryDirectory() as directory:

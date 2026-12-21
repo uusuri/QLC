@@ -29,6 +29,8 @@ public class DockerCodeRunner {
   private static final long BYTES_PER_KIBIBYTE = 1_024L;
   private static final long JUDGE_MEMORY_OVERHEAD_KB = 256L * 1_024L;
   private static final String CONTAINER_CPU_LIMIT = "1.0";
+  private static final Duration OUTER_TIMEOUT_GRACE = Duration.ofSeconds(120);
+  static final Duration CUSTOM_RUN_TIMEOUT = Duration.ofSeconds(300);
 
   private final ObjectMapper objectMapper;
 
@@ -58,6 +60,8 @@ public class DockerCodeRunner {
       makeReadableByContainer(requestDirectory, sourceFile);
       String containerMemoryLimit = Long.toString(containerMemoryLimitInBytes(effectiveMemoryKb));
 
+      // /work holds compiled artifacts (Go binary, C# output); /tmp holds toolchain
+      // caches and temporary files (Go GOCACHE, TypeScript, .NET), so it gets more space.
       ProcessBuilder processBuilder = new ProcessBuilder(
           "docker",
           "run",
@@ -85,7 +89,7 @@ public class DockerCodeRunner {
           "--tmpfs",
           "/work:rw,exec,nosuid,size=64m,mode=1777",
           "--tmpfs",
-          "/tmp:rw,nosuid,size=32m,mode=1777",
+          "/tmp:rw,nosuid,size=128m,mode=1777",
           "--mount",
           "type=bind,src=" + requestDirectory.toAbsolutePath() + ",dst=/request,readonly",
           "--env",
@@ -115,7 +119,7 @@ public class DockerCodeRunner {
       }
 
       boolean finished = runnerProcess.waitFor(
-          (request.customRun() ? Duration.ofSeconds(200) : outerTimeout(effectiveTime)).toMillis(), TimeUnit.MILLISECONDS);
+          (request.customRun() ? CUSTOM_RUN_TIMEOUT : outerTimeout(effectiveTime)).toMillis(), TimeUnit.MILLISECONDS);
       if (!finished) {
         runnerProcess.destroyForcibly();
         runnerProcess.waitFor();
@@ -170,12 +174,12 @@ public class DockerCodeRunner {
     }
   }
 
-  private Duration outerTimeout(Duration effectiveTime) {
+  static Duration outerTimeout(Duration effectiveTime) {
     long requestedMillis;
     try {
       requestedMillis = Math.addExact(
           Math.multiplyExact(effectiveTime.toMillis(), MAX_TEST_CASES),
-          Duration.ofSeconds(30).toMillis());
+          OUTER_TIMEOUT_GRACE.toMillis());
     } catch (ArithmeticException exception) {
       requestedMillis = Duration.ofMinutes(10).toMillis();
     }

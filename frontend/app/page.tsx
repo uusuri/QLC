@@ -1,9 +1,7 @@
-import Link from "next/link";
 import { CourseList } from "@/components/CourseList";
 import { HomeContinueLearning } from "@/components/ContinueLearning";
 import { LearningOverviewProvider } from "@/components/LearningOverviewProvider";
 import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
 import { Alert } from "@/components/ui";
 import { getCourseCatalog } from "@/services/api";
 import type { CourseDto } from "@/types";
@@ -19,14 +17,10 @@ export default async function HomePage() {
   return (
     <LearningOverviewProvider>
       <div className="kit-shell">
-        <SiteHeader />
-        <main className="kit-page" id="main-content" tabIndex={-1}>
+                <main className="kit-page home-simple" id="main-content" tabIndex={-1}>
+          <h1 className="sr-only">Курсы</h1>
           <HomeContinueLearning />
-          <section className="kit-home-courses" id="courses" aria-labelledby="courses-title">
-            <div className="kit-program-heading">
-              <h2 id="courses-title">Курсы</h2>
-              <Link className="qlc-text-link text-muted" href="/courses">Все курсы →</Link>
-            </div>
+          <section className="home-simple-courses" id="courses" aria-label="Курсы">
             {loadError ? <Alert title="Не удалось загрузить курсы" tone="warning">{loadError}</Alert> :
               courses.length ? <CourseList courses={courses} home /> :
               <Alert title="Готовим новые курсы" tone="neutral">Курсы появятся здесь после публикации.</Alert>}

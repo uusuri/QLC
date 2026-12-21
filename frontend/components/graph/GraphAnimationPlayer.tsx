@@ -58,22 +58,22 @@ export function GraphAnimationPlayer({ animation }: { animation: GraphAnimation 
     return () => { document.removeEventListener("visibilitychange", pause); observer.disconnect(); };
   }, []);
   const seek = (next: number) => { setPlaying(false); setMotionPaused(false); setIndex(next); };
-  const button = "min-h-11 rounded-sm border border-[#66705d] px-3 text-sm disabled:opacity-40";
-  return <section ref={container} className="not-prose grid min-w-0 gap-4 rounded-sm border border-line bg-[#101510] p-3 text-[#f1f5ec] sm:p-5" aria-label={`Анимация: ${animation.title}`}>
+  const button = "min-h-11 rounded-sm border border-[#4B4B4B] px-3 text-sm disabled:opacity-40";
+  return <section ref={container} className="not-prose grid min-w-0 gap-4 rounded-sm border border-line bg-[#101010] p-3 text-[#F2F2F2] sm:p-5" aria-label={`Анимация: ${animation.title}`}>
     <h3 className="text-lg font-semibold">{animation.title}</h3>
     <GraphCanvas animation={animation} step={step} progress={progress} />
     <p className="min-h-12 text-sm leading-6" aria-live={playing ? "off" : "polite"}>{step.caption}</p>
     <div className="flex flex-wrap items-center gap-2">
       <button className={button} type="button" onClick={() => seek(0)} disabled={index === 0 && !playing}>В начало</button>
       <button className={button} type="button" onClick={() => seek(index - 1)} disabled={index === 0}>Назад</button>
-      <button className={`${button} bg-[#b8ff35] text-[#101510]`} type="button" onClick={() => { if (!playing && index === animation.steps.length - 1) setIndex(0); setMotionPaused(playing); setPlaying(!playing); }} disabled={animation.steps.length < 2}>{playing ? "Пауза" : "Воспроизвести"}</button>
+      <button className={`${button} bg-[#ffffff] text-[#101010]`} type="button" onClick={() => { if (!playing && index === animation.steps.length - 1) setIndex(0); setMotionPaused(playing); setPlaying(!playing); }} disabled={animation.steps.length < 2}>{playing ? "Пауза" : "Воспроизвести"}</button>
       <button className={button} type="button" onClick={() => seek(index + 1)} disabled={index === animation.steps.length - 1}>Вперёд</button>
-      <select aria-label="Скорость анимации" className={`${button} bg-[#101510]`} value={duration} onChange={event => setDuration(Number(event.target.value))}>
+      <select aria-label="Скорость анимации" className={`${button} bg-[#101010]`} value={duration} onChange={event => setDuration(Number(event.target.value))}>
         <option value={3200}>0,5×</option><option value={1600}>1×</option><option value={800}>2×</option>
       </select>
     </div>
     <label className="flex items-center gap-3 text-sm"><span className="shrink-0">Шаг {index + 1} / {animation.steps.length}</span>
-      <input className="min-h-11 w-full min-w-0 accent-[#b8ff35]" type="range" min={0} max={animation.steps.length - 1} value={index}
+      <input className="min-h-11 w-full min-w-0 accent-[#ffffff]" type="range" min={0} max={animation.steps.length - 1} value={index}
         aria-label="Шаг анимации" onChange={event => seek(Number(event.target.value))} />
     </label>
   </section>;

@@ -1,9 +1,18 @@
 "use client";
 
+import { useEffect, useLayoutEffect, useState } from "react";
+
 import { CourseArtwork } from "@/components/DesignKit";
-import { useLearningOverview } from "@/components/LearningOverviewProvider";
+import { useLearningOverview, useLearningOverviewLoaded } from "@/components/LearningOverviewProvider";
 import { ButtonLink, Progress } from "@/components/ui";
-import { getLearningHref, getNextLearningLesson, type NextLearningLesson } from "@/services/learningProgress";
+import {
+  getLearningHref,
+  getNextLearningLesson,
+  readCachedNextLearningLesson,
+  type NextLearningLesson
+} from "@/services/learningProgress";
+
+const useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 type ContinueLearningCardProps = {
   nextLesson: NextLearningLesson;
@@ -21,7 +30,21 @@ export function ContinueLearningCard({ nextLesson }: ContinueLearningCardProps) 
 
 export function HomeContinueLearning() {
   const courses = useLearningOverview();
-  const nextLesson = getNextLearningLesson(courses);
+  const loaded = useLearningOverviewLoaded();
+  const freshLesson = getNextLearningLesson(courses);
+  const [cachedLesson, setCachedLesson] = useState<NextLearningLesson | null>(null);
 
+  useClientLayoutEffect(() => {
+    const sync = () => setCachedLesson(readCachedNextLearningLesson());
+    sync();
+    window.addEventListener("storage", sync);
+    window.addEventListener("qlc:continue-cache", sync);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("qlc:continue-cache", sync);
+    };
+  }, []);
+
+  const nextLesson = freshLesson ?? (loaded ? null : cachedLesson);
   return nextLesson ? <ContinueLearningCard nextLesson={nextLesson} /> : null;
 }

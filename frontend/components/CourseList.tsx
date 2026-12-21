@@ -36,6 +36,13 @@ export function CourseList({ courses, home = false }: CourseListProps) {
 
   return (
     <div className={home ? "" : "kit-catalog"}>
+      {home && <div className="home-search-row">
+        <label className="qlc-catalog-search home-search">
+          <KitIcon name="search" className="text-muted" />
+          <span className="sr-only">Поиск курса</span>
+          <input aria-label="Поиск курса" onChange={(event) => setQuery(event.target.value)} placeholder="" type="search" value={query} />
+        </label>
+      </div>}
       {!home && <div className="qlc-catalog-controls">
         <div aria-label="Доступ к курсам" className="qlc-filter-list">
           {filters.map((item) => <button aria-pressed={filter === item.id} key={item.id} onClick={() => setFilter(item.id)} type="button">{item.label}<span className="font-mono text-[10px] opacity-60">{String(item.count).padStart(2, "0")}</span></button>)}
@@ -48,12 +55,12 @@ export function CourseList({ courses, home = false }: CourseListProps) {
       }<p aria-live="polite" className="sr-only">Найдено курсов: {visibleCourses.length}</p>
       {filter === "bought" && nextLesson && <ContinueLearningCard nextLesson={nextLesson} />}
       {visibleCourses.length > 0 ? (
-        <div className={home ? "grid gap-8 md:grid-cols-2" : "kit-catalog-results"}>
-          {visibleCourses.map((course) => <CourseCard course={course} index={courses.indexOf(course)} isBought={isBought(course)} home={home} key={course.slug} />)}
+        <div className={home ? "kit-home-course-grid" : "kit-catalog-results"}>
+          {visibleCourses.map((course) => <CourseCard course={course} home={home} key={course.slug} />)}
         </div>
       ) : (
         <div className="border border-white/15 p-8 sm:p-12">
-          <h3 className="text-2xl font-bold">Курсы не найдены</h3><p className="mt-3 text-sm text-white/65">Попробуйте другое название или сбросьте фильтры.</p>
+          <h3 className="text-2xl font-bold">Курсы не найдены</h3><p className="mt-3 text-sm text-white/65">{home ? "Попробуйте другое название." : "Попробуйте другое название или сбросьте фильтры."}</p>
           <button className="qlc-text-link mt-4 text-phosphor" onClick={() => { setQuery(""); setFilter("all"); }} type="button">Показать все курсы <span aria-hidden="true">↗</span></button>
         </div>
       )}

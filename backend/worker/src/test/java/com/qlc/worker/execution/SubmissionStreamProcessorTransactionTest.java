@@ -103,7 +103,7 @@ class SubmissionStreamProcessorTransactionTest {
     SubmissionExecutionTransactions submissionExecutionTransactions(
         SubmissionRepository repository, SubmissionMetrics metrics) {
       return new SubmissionExecutionTransactions(repository, metrics,
-          mock(com.qlc.shared.services.ExperienceService.class));
+          mock(com.qlc.shared.services.RatingService.class));
     }
 
     @Bean

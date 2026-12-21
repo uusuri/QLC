@@ -78,7 +78,7 @@ class CodeRunServiceTest {
         new CodeRunRequest("CPP23", "code", java.util.Collections.nCopies(11, new CodeRunRequest.TestCase("", null))),
         new CodeRunRequest("CPP23", "code", List.of(new CodeRunRequest.TestCase("я".repeat(9000), null))),
         new CodeRunRequest("CPP23", "code", java.util.Collections.nCopies(5, new CodeRunRequest.TestCase("x".repeat(16000), null))),
-        new CodeRunRequest("RUST2021", "code", request().tests()))) {
+        new CodeRunRequest("PYTHON311", "code", request().tests()))) {
       assertThatThrownBy(() -> service.create(42L, 7L, invalid)).isInstanceOf(IllegalArgumentException.class);
     }
     verify(runs, never()).enqueue(any());

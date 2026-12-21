@@ -1,0 +1,55 @@
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS sandbox-build
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+  g++ \
+  cmake \
+  ninja-build \
+  && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src/sandbox
+
+COPY sandbox/CMakeLists.txt ./
+COPY sandbox/include ./include
+COPY sandbox/src ./src
+
+RUN cmake \
+  -S . \
+  -B build \
+  -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  && cmake --build build
+
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS runtime
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+  python3 \
+  time \
+  && rm -rf /var/lib/apt/lists/*
+
+COPY --from=sandbox-build \
+  /src/sandbox/build/sandbox \
+  /usr/local/bin/qlc-sandbox
+
+COPY sandbox/runner.sh /usr/local/bin/qlc-runner
+COPY sandbox/judge.py /usr/local/lib/qlc/judge.py
+COPY sandbox/csharp/qlc.csproj /usr/local/lib/qlc/csharp/qlc.csproj
+COPY sandbox/csharp/qlc-csharp-compile /usr/local/bin/qlc-csharp-compile
+
+RUN chmod 0555 /usr/local/bin/qlc-runner \
+  && chmod 0444 /usr/local/lib/qlc/judge.py \
+  && chmod 0444 /usr/local/lib/qlc/csharp/qlc.csproj \
+  && chmod 0555 /usr/local/bin/qlc-csharp-compile \
+  && mkdir -p /work
+
+ENV HOME=/tmp \
+    DOTNET_CLI_HOME=/tmp \
+    NUGET_PACKAGES=/tmp/nuget \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    DOTNET_NOLOGO=1 \
+    DOTNET_EnableDiagnostics=0
+
+WORKDIR /work
+
+ENTRYPOINT ["/usr/local/bin/qlc-runner"]

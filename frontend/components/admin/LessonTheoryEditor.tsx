@@ -120,7 +120,7 @@ export function LessonTheoryEditor({ value, saved, languages, multilingual, vers
       <div className="flex flex-wrap gap-1" aria-label="Вид редактора">
         {([{ id: "edit", label: "Текст" }, { id: "split", label: "Рядом" }, { id: "preview", label: "Просмотр" }] as const).map(item => <button
           key={item.id} type="button" aria-pressed={view === item.id} onClick={() => setView(item.id)}
-          className={`min-h-10 rounded-sm px-3 text-xs transition focus-visible:outline-acid ${view === item.id ? "bg-acid text-ink" : "text-muted hover:bg-white/5 hover:text-paper"}`}>{item.label}</button>)}
+          className={`min-h-10 rounded-sm px-3 text-xs transition focus-visible:outline-acid ${view === item.id ? "bg-acid/10 text-paper" : "text-muted hover:bg-white/5 hover:text-paper"}`}>{item.label}</button>)}
       </div>
     </div>
     {multilingual && <div className="flex flex-wrap gap-2 border-b border-line p-3" role="group" aria-label="Язык теории">

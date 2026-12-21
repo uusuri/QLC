@@ -18,17 +18,39 @@ export function courseLanguage(language: string | null | undefined) {
   return COURSE_LANGUAGES.find(item => item.id === language) ?? COURSE_LANGUAGES[0];
 }
 
+type LanguageExecutionProfile = {
+  timeMultiplier: number;
+  startupAllowanceMs: number;
+  memoryMultiplier: number;
+  minimumMemoryKb: number;
+};
+
 // UI mirror of the authoritative backend LanguageProfile policy.
+const CODE_EXECUTION_PROFILES: Record<SubmissionLanguage, LanguageExecutionProfile> = {
+  CPP23: { timeMultiplier: 1, startupAllowanceMs: 0, memoryMultiplier: 1, minimumMemoryKb: 0 },
+  C17: { timeMultiplier: 1, startupAllowanceMs: 0, memoryMultiplier: 1, minimumMemoryKb: 0 },
+  PYTHON312: { timeMultiplier: 3, startupAllowanceMs: 0, memoryMultiplier: 2, minimumMemoryKb: 128 * 1024 },
+  PYPY312: { timeMultiplier: 3, startupAllowanceMs: 0, memoryMultiplier: 4, minimumMemoryKb: 256 * 1024 },
+  JAVA21: { timeMultiplier: 2, startupAllowanceMs: 500, memoryMultiplier: 3, minimumMemoryKb: 256 * 1024 },
+  RUST2021: { timeMultiplier: 1, startupAllowanceMs: 0, memoryMultiplier: 2, minimumMemoryKb: 128 * 1024 },
+  GO120: { timeMultiplier: 1, startupAllowanceMs: 0, memoryMultiplier: 2, minimumMemoryKb: 128 * 1024 },
+  JAVASCRIPT_ES2022: { timeMultiplier: 2, startupAllowanceMs: 100, memoryMultiplier: 3, minimumMemoryKb: 256 * 1024 },
+  TYPESCRIPT5: { timeMultiplier: 2, startupAllowanceMs: 100, memoryMultiplier: 3, minimumMemoryKb: 256 * 1024 },
+  CSHARP_12: { timeMultiplier: 2, startupAllowanceMs: 500, memoryMultiplier: 3, minimumMemoryKb: 256 * 1024 },
+  PHP81: { timeMultiplier: 3, startupAllowanceMs: 0, memoryMultiplier: 2, minimumMemoryKb: 128 * 1024 }
+};
+
+export function isLanguageRunnable(language: string | null | undefined): boolean {
+  return typeof language === "string" && Object.prototype.hasOwnProperty.call(CODE_EXECUTION_PROFILES, language);
+}
+
 export function codeExecutionLimits(language: string | null | undefined, timeMs: number | null, memoryKb: number | null) {
-  if (language === "PYTHON312") {
-    return { timeMs: timeMs === null ? null : timeMs * 3, memoryKb: memoryKb === null ? null : Math.max(memoryKb * 2, 128 * 1024) };
+  if (!isLanguageRunnable(language)) {
+    return null;
   }
-  if (language === "PYPY312") {
-    return { timeMs: timeMs === null ? null : timeMs * 3, memoryKb: memoryKb === null ? null : Math.max(memoryKb * 4, 256 * 1024) };
-  }
-  if (language === "JAVA21") {
-    return { timeMs: timeMs === null ? null : timeMs * 2 + 500, memoryKb: memoryKb === null ? null : Math.max(memoryKb * 3, 256 * 1024) };
-  }
-  if (language === "CPP23") return { timeMs, memoryKb };
-  return null;
+  const profile = CODE_EXECUTION_PROFILES[language as SubmissionLanguage];
+  return {
+    timeMs: timeMs === null ? null : timeMs * profile.timeMultiplier + profile.startupAllowanceMs,
+    memoryKb: memoryKb === null ? null : Math.max(memoryKb * profile.memoryMultiplier, profile.minimumMemoryKb)
+  };
 }

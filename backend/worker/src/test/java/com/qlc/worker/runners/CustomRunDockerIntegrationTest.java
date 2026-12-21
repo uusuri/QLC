@@ -15,12 +15,21 @@ class CustomRunDockerIntegrationTest {
   DockerCodeRunner runner = new DockerCodeRunner(new ObjectMapper());
 
   @ParameterizedTest
-  @EnumSource(value = Toolchain.class, names = {"CPP23", "JAVA21", "PYTHON312", "PYPY312"})
+  @EnumSource(value = Toolchain.class, names = {
+      "CPP23", "C17", "JAVA21", "PYTHON312", "PYPY312", "RUST2021", "GO120",
+      "JAVASCRIPT_ES2022", "TYPESCRIPT5", "CSHARP_12", "PHP81"})
   void returnsAllCustomResultsAndBothStreams(Toolchain language) throws Exception {
     String source = switch (language) {
       case CPP23 -> "#include <iostream>\nint main(){int a,b;std::cin>>a>>b;std::cout<<a+b<<'\\n';std::cerr<<\"debug\\n\";}";
+      case C17 -> "#include <stdio.h>\nint main(){int a,b;scanf(\"%d%d\",&a,&b);printf(\"%d\\n\",a+b);fprintf(stderr,\"debug\\n\");}";
       case JAVA21 -> "import java.util.*; public class Main { public static void main(String[] args) { var s=new Scanner(System.in); System.out.println(s.nextInt()+s.nextInt()); System.err.println(\"debug\"); }}";
-      default -> "import sys\na,b=map(int,input().split())\nprint(a+b)\nprint('debug', file=sys.stderr)\n";
+      case PYTHON312, PYPY312 -> "import sys\na,b=map(int,input().split())\nprint(a+b)\nprint('debug', file=sys.stderr)\n";
+      case RUST2021 -> "use std::io::Read;\nfn main(){let mut s=String::new();std::io::stdin().read_to_string(&mut s).unwrap();let v:Vec<i64>=s.split_whitespace().map(|x|x.parse().unwrap()).collect();println!(\"{}\",v[0]+v[1]);eprintln!(\"debug\");}";
+      case GO120 -> "package main\nimport (\"bufio\";\"fmt\";\"os\")\nfunc main(){var a,b int;fmt.Fscan(bufio.NewReader(os.Stdin),&a,&b);fmt.Println(a+b);fmt.Fprintln(os.Stderr,\"debug\")}";
+      case JAVASCRIPT_ES2022 -> "const v=require('fs').readFileSync(0,'utf8').trim().split(/\\s+/).map(Number);console.log(v[0]+v[1]);console.error('debug');";
+      case TYPESCRIPT5 -> "declare const require: any;\ndeclare const console: any;\nconst v: number[]=require('fs').readFileSync(0,'utf8').trim().split(/\\s+/).map(Number);console.log(v[0]+v[1]);console.error('debug');";
+      case CSHARP_12 -> "using System;\nvar p=Console.ReadLine()!.Split(' ', StringSplitOptions.RemoveEmptyEntries);\nConsole.WriteLine(int.Parse(p[0])+int.Parse(p[1]));\nConsole.Error.WriteLine(\"debug\");";
+      case PHP81 -> "<?php $p=preg_split('/\\s+/',trim(fgets(STDIN)));echo (int)$p[0]+(int)$p[1],\"\\n\";fwrite(STDERR,\"debug\\n\");";
     };
     var result = runner.run(new RunRequest(source,
         "[{\"input\":\"3 5\\n\",\"output\":\"8\\n\"},{\"input\":\"1 2\\n\",\"output\":\"9\"},{\"input\":\"-1 4\\n\",\"output\":null}]",

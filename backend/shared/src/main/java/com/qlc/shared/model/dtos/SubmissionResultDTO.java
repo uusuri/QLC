@@ -16,5 +16,6 @@ public record SubmissionResultDTO(
     Long executionTime,
     Long memoryUsed,
     String safeMessage,
-    LocalDateTime createdAt) {
+    LocalDateTime createdAt,
+    Long contestId) {
 }

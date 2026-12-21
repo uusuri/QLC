@@ -47,11 +47,12 @@ export interface UserProfileDto extends FriendUserDto {
   privateProfile: boolean;
   accessible: boolean;
   registeredAt: string | null;
-  experience: ExperienceSummaryDto | null;
+  rating: number | null;
   solvedTasks: number | null;
   submissionCount: number | null;
   friendCount: number | null;
   relationship: FriendshipRelationship;
+  profileArtText: string | null;
 }
 
 export interface UserActivityDto {
@@ -157,16 +158,6 @@ export interface CourseDto {
   access: CourseAccessStatus;
 }
 
-// Текстовое описание состояния доступа к курсу.
-export interface CourseAccessCopyDto {
-  // Техническая подпись состояния.
-  label: string;
-  // Короткий заголовок состояния.
-  title: string;
-  // Пояснение для пользователя.
-  description: string;
-}
-
 // Способ оплаты на checkout-странице.
 export interface CartResponseDto {
   courseIds: number[];
@@ -196,14 +187,6 @@ export interface PaymentMethodDto {
   tag: string;
   // Флаг готовности метода к оплате.
   enabled: boolean;
-}
-
-// Короткий тезис на экране входа.
-export interface LoginNoteDto {
-  // Стабильный ключ тезиса.
-  id: string;
-  // Текст тезиса.
-  title: string;
 }
 
 // Тип задачи из backend enum TaskType.
@@ -513,8 +496,8 @@ export interface SubmissionCreatedResponseDto {
 
 // Полный ответ backend на GET /api/submissions/{id}.
 export interface SubmissionResponseDto {
-  // XP actually granted to this submission; absent on older backend versions.
-  awardedXp?: number;
+  // Rating actually granted to this submission; absent on older backend versions.
+  awardedRating?: number;
   // UUID submission.
   id: string;
   // ID задачи, к которой относится submission.
@@ -562,10 +545,71 @@ export interface CourseLanguageSettingsDto {
   selectedLanguage: SubmissionLanguage | null;
 }
 
-export type ExperienceSummaryDto = {
-  level: number;
-  totalXp: number;
-  currentLevelXp: number;
-  xpRequiredForLevel: number;
-  xpRemaining: number;
-};
+export interface RatingSummaryDto {
+  rating: number;
+  rank: number;
+  totalUsers: number;
+}
+
+export interface LeaderboardEntryDto {
+  rank: number;
+  username: string;
+  rating: number;
+  solvedTasks: number;
+}
+
+export interface LeaderboardDto {
+  entries: LeaderboardEntryDto[];
+  me: LeaderboardEntryDto | null;
+}
+
+// Статус приватного ICPC-контеста, который считает backend.
+export type ContestStatus = "UPCOMING" | "ACTIVE" | "ENDED";
+
+// Задача внутри контеста; позиция задаёт порядок и используется в URL.
+export interface ContestTaskDto {
+  position: number;
+  taskId: number;
+  taskType: AdminTaskType;
+  difficulty: 1 | 2 | 3;
+  lessonName: string;
+}
+
+// Приватный контест. inviteToken приходит только создателю.
+export interface ContestDto {
+  id: number;
+  title: string;
+  descriptionMd: string;
+  startAt: string;
+  endAt: string;
+  durationMinutes: number;
+  status: ContestStatus;
+  createdByUsername: string;
+  isCreator: boolean;
+  inviteToken: string | null;
+  participantCount: number;
+  tasks: ContestTaskDto[];
+}
+
+// Строка таблицы лидеров контеста.
+export interface ContestLeaderboardEntryDto {
+  rank: number;
+  username: string;
+  solved: number;
+  penaltyMinutes: number;
+}
+
+export interface ContestLeaderboardDto {
+  entries: ContestLeaderboardEntryDto[];
+  me: ContestLeaderboardEntryDto | null;
+  status: ContestStatus;
+}
+
+// Payload создания приватного контеста. startAt передаётся в ISO.
+export interface ContestCreatePayload {
+  title: string;
+  descriptionMd: string;
+  startAt: string;
+  durationMinutes: number;
+  taskIds: number[];
+}

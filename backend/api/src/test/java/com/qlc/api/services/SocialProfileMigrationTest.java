@@ -12,6 +12,23 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SocialProfileMigrationTest {
   @Test
+  void profileArtMigrationPreservesExistingAccounts() {
+    var source = new DriverManagerDataSource(
+        "jdbc:h2:mem:art-migration-" + UUID.randomUUID() + ";MODE=PostgreSQL;DB_CLOSE_DELAY=-1", "sa", "");
+    var db = new JdbcTemplate(source);
+    db.execute("CREATE TABLE users (id BIGINT PRIMARY KEY)");
+    db.update("INSERT INTO users VALUES (1)");
+    new ResourceDatabasePopulator(new ClassPathResource("db/migration/V21__profile_art.sql")).execute(source);
+    assertThat(db.queryForObject("SELECT profile_art_id FROM users WHERE id=1", String.class)).isNull();
+    db.update("UPDATE users SET profile_art_id='cat' WHERE id=1");
+    new ResourceDatabasePopulator(new ClassPathResource("db/migration/V22__profile_art_text.sql")).execute(source);
+    assertThat(db.queryForObject("SELECT profile_art_text FROM users WHERE id=1", String.class)).isNull();
+    db.update("UPDATE users SET profile_art_text=? WHERE id=1", " x\n  y");
+    assertThat(db.queryForObject("SELECT profile_art_text FROM users WHERE id=1", String.class)).isEqualTo(" x\n  y");
+    assertThat(db.queryForObject("SELECT profile_art_id FROM users WHERE id=1", String.class)).isEqualTo("cat");
+  }
+
+  @Test
   void keepsExistingUsersPublicPreservesFriendsAndEnforcesPendingPairConstraintsAndCascade() {
     var source = new DriverManagerDataSource(
         "jdbc:h2:mem:social-migration-" + UUID.randomUUID() + ";MODE=PostgreSQL;DB_CLOSE_DELAY=-1", "sa", "");

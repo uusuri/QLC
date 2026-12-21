@@ -13,5 +13,6 @@ public record SubmissionResponse(
     Long memoryUsed,
     String safeMessage,
     LocalDateTime createdAt,
-    int awardedXp) {
+    int awardedRating,
+    Long contestId) {
 }

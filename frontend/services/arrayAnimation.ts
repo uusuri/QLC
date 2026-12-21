@@ -1,3 +1,5 @@
+import { buildFence, findFenceBlocks, insertFence, list, text, type FenceBlockRange } from "./fenceBlocks";
+
 export type ArrayValue = number | string;
 export type ArrayStep = {
   values: ArrayValue[];
@@ -9,7 +11,7 @@ export type ArrayStep = {
   swap?: [number, number];
 };
 export type ArrayAnimation = { version: 1; title: string; steps: ArrayStep[] };
-export type ArrayBlockRange = { start: number; end: number; source: string };
+export type ArrayBlockRange = FenceBlockRange;
 
 export const ARRAY_FENCE = "qlc-array";
 export const ARRAY_LIMITS = { cells: 40, steps: 120, pointers: 8, source: 250_000 };
@@ -17,14 +19,6 @@ export const ARRAY_LIMITS = { cells: 40, steps: 120, pointers: 8, source: 250_00
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Ожидается объект анимации массива.");
   return value as Record<string, unknown>;
-}
-function text(value: unknown, max: number): string {
-  if (typeof value !== "string" || value.length > max) throw new Error(`Текст должен быть не длиннее ${max} символов.`);
-  return value;
-}
-function list(value: unknown, max: number): unknown[] {
-  if (!Array.isArray(value) || value.length > max) throw new Error(`Ожидается список: не более ${max} элементов.`);
-  return value;
 }
 function position(value: unknown, min: number, max: number): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max) {
@@ -91,34 +85,16 @@ export function blankArrayAnimation(): ArrayAnimation {
 }
 
 export function arrayFence(animation: ArrayAnimation): string {
-  const json = JSON.stringify(animation, null, 2).replace(/`/g, "\\u0060");
-  parseArrayAnimation(json);
-  return `\`\`\`${ARRAY_FENCE}\n${json}\n\`\`\``;
+  return buildFence(animation, ARRAY_FENCE, parseArrayAnimation);
 }
 
 export function insertArrayBlock(markdown: string, start: number, end: number, animation: ArrayAnimation): string {
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start || end > markdown.length) {
     throw new Error("Некорректное место вставки анимации массива.");
   }
-  const before = markdown.slice(0, start), after = markdown.slice(end), block = arrayFence(animation);
-  if (end > start) return before + block + after;
-  const left = !before || /\r?\n\r?\n$/.test(before) ? "" : /\r?\n$/.test(before) ? "\n" : "\n\n";
-  const right = !after || /^\r?\n\r?\n/.test(after) ? "" : /^\r?\n/.test(after) ? "\n" : "\n\n";
-  return before + left + block + right + after;
+  return insertFence(markdown, start, end, arrayFence(animation));
 }
 
 export function findArrayBlocks(markdown: string): ArrayBlockRange[] {
-  const result: ArrayBlockRange[] = [];
-  let fence: { start: number; body: number; array: boolean } | null = null;
-  for (const match of markdown.matchAll(/[^\n]*(?:\n|$)/g)) {
-    if (!match[0] || !match[0].trim().startsWith("```")) continue;
-    if (fence) {
-      if (fence.array) result.push({ start: fence.start, end: match.index + match[0].trimEnd().length,
-        source: markdown.slice(fence.body, match.index).trim() });
-      fence = null;
-    } else {
-      fence = { start: match.index, body: match.index + match[0].length, array: match[0].trim() === `\`\`\`${ARRAY_FENCE}` };
-    }
-  }
-  return result;
+  return findFenceBlocks(markdown, ARRAY_FENCE);
 }

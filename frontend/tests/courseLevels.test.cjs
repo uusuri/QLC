@@ -22,7 +22,7 @@ test("levels are grouped from basic to advanced without losing legacy modules or
   assert.equal(courseLevelTitle(1), "Уровень 1");
 });
 
-test("task stars communicate relative difficulty inside a course level, not global skill or user XP level", () => {
+test("task stars communicate relative difficulty inside a course level, not global skill or user rating", () => {
   assert.equal(taskDifficultyLabel(3, 1), "Сложность внутри уровня 1: 3 из 3");
   assert.equal(taskDifficultyLabel(1, 3), "Сложность внутри уровня 3: 1 из 3");
   assert.equal(taskDifficultyLabel(2), "Сложность: 2 из 3");

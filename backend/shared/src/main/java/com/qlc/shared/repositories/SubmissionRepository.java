@@ -26,7 +26,7 @@ public interface SubmissionRepository extends JpaRepository<Submission, UUID> {
   @Query("select new com.qlc.shared.model.dtos.SubmissionResultDTO("
       + "submission.id, task.id, user.id, submission.language, submission.status, "
       + "submission.verdict, submission.executionTime, submission.memoryUsed, "
-      + "submission.safeMessage, submission.createdAt) "
+      + "submission.safeMessage, submission.createdAt, submission.contestId) "
       + "from Submission submission "
       + "join submission.task task "
       + "left join submission.user user "

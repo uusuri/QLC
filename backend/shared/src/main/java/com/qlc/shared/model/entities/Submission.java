@@ -55,6 +55,10 @@ public class Submission {
   @Column(name = "counts_for_progress", nullable = false)
   private boolean countsForProgress = true;
 
+  // Non-null for private contest attempts; contest submissions never affect global rating/progress.
+  @Column(name = "contest_id")
+  private Long contestId;
+
   @Column(name = "execution_time")
   private Long executionTime;
 

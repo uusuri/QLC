@@ -14,9 +14,5 @@ export function FooterAuthLinks() {
     return null;
   }
 
-  return user ? (
-    isAdmin(user) ? <Link className={linkClassName} href="/admin/content">Админ</Link> : null
-  ) : (
-    <Link className={linkClassName} href="/login">Вход</Link>
-  );
+  return user && isAdmin(user) ? <Link className={linkClassName} href="/admin/content">Админ</Link> : null;
 }

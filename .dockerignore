@@ -1,0 +1,36 @@
+# Docker build context only needs the sandbox sources and C# wrapper files:
+# sandbox/CMakeLists.txt, sandbox/include/**, sandbox/src/**, sandbox/runner.sh,
+# sandbox/judge.py and sandbox/csharp/**.
+.git
+.gitignore
+.gradle
+.idea
+.vscode
+.opencode
+.env*
+.classpath
+.factorypath
+.project
+.settings
+*.iml
+.DS_Store
+**/.DS_Store
+**/__pycache__
+**/*.pyc
+**/node_modules
+**/build
+**/dist
+**/.next
+**/target
+**/bin
+**/obj
+backend
+frontend
+kubernetes
+tools
+courses
+postgres_data
+redis_data
+sub.conf
+run.sh
+docker-compose*.yml

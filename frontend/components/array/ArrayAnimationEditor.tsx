@@ -117,7 +117,7 @@ export function ArrayAnimationEditor({ initial, onApply, onCancel }: {
     </div>
     {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
     <div className="flex flex-wrap gap-2">
-      <button type="button" className={button + " bg-acid text-ink"} onClick={() => {
+      <button type="button" className={button + " bg-acid/10 text-paper"} onClick={() => {
         try {
           if (!candidate.animation) throw new Error(candidate.error);
           arrayFence(candidate.animation); setError(""); onApply(candidate.animation);

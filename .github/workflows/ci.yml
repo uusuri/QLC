@@ -80,7 +80,7 @@ jobs:
   runner:
     name: Docker judge tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: backend
@@ -104,10 +104,16 @@ jobs:
           docker build -f sandbox/Dockerfile.java21 -t qlc-java21-runner:dev .
           docker build -f sandbox/Dockerfile.python --build-arg PYTHON_IMAGE=python:3.12-slim-trixie -t qlc-python312-runner:dev .
           docker build -f sandbox/Dockerfile.python --build-arg PYTHON_IMAGE=pypy:3.12-slim-trixie -t qlc-pypy312-runner:dev .
+          docker build -f sandbox/Dockerfile.go120 -t qlc-go120-runner:dev .
+          docker build -f sandbox/Dockerfile.rust -t qlc-rust-runner:dev .
+          docker build -f sandbox/Dockerfile.node -t qlc-node-runner:dev .
+          docker build -f sandbox/Dockerfile.typescript5 -t qlc-typescript5-runner:dev .
+          docker build -f sandbox/Dockerfile.csharp -t qlc-csharp-runner:dev .
+          docker build -f sandbox/Dockerfile.php81 -t qlc-php-runner:dev .
       - name: Run code in real containers
         env:
           QLC_DOCKER_TESTS: 'true'
-        run: ./gradlew :worker:test --no-daemon --tests 'com.qlc.worker.runners.DockerCodeRunnerIntegrationTest'
+        run: ./gradlew :worker:test --no-daemon --tests 'com.qlc.worker.runners.DockerCodeRunnerIntegrationTest' --tests 'com.qlc.worker.runners.CustomRunDockerIntegrationTest'
       - name: Upload failed judge test report
         if: failure()
         uses: actions/upload-artifact@v4

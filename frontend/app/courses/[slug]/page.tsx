@@ -7,7 +7,6 @@ import { useEffect, useState } from "react";
 import { AddToCartButton } from "@/components/AddToCartButton";
 import { PageState } from "@/components/PageState";
 import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
 import { Button } from "@/components/ui";
 import { CourseProgram } from "@/components/CourseProgram";
 import {
@@ -94,9 +93,8 @@ export default function CoursePage() {
 
   return (
     <div className="kit-shell kit-course-shell">
-      <SiteHeader />
-      <main className="kit-page kit-course-page" id="main-content" tabIndex={-1}>
-        <Link className="text-sm text-muted hover:text-paper" href="/courses">← Курсы</Link>
+            <main className="kit-page kit-course-page" id="main-content" tabIndex={-1}>
+        <Link className="text-sm text-muted hover:text-paper" href="/">← Курсы</Link>
         <CourseProgram key={view.course.id} courseId={view.course.id} courseName={view.course.name}
           modules={view.modules} canStudy={canStudy} multilingual={view.course.multilingual}
           purchase={!canStudy && courseId !== null ? <>

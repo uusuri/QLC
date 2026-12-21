@@ -14,6 +14,7 @@ import com.qlc.shared.model.enums.SubmissionStatus;
 import com.qlc.shared.model.enums.Verdict;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -64,6 +65,8 @@ class UserProfileIntegrationTest {
     // H2 applies AT TIME ZONE to naive timestamps using the connection zone;
     // PostgreSQL attaches the supplied storage zone directly. Align the H2 session with the fixture.
     jdbc.execute("SET TIME ZONE 'UTC'");
+    jdbc.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_art_id VARCHAR(32)");
+    jdbc.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS profile_art_text TEXT");
     // Flyway is disabled in integration tests; these tables are intentionally JDBC-only.
     jdbc.execute("""
         CREATE TABLE IF NOT EXISTS user_avatars (
@@ -110,6 +113,68 @@ class UserProfileIntegrationTest {
   }
 
   @Test
+  void profileTextRequiresOwnerValidatesAndRespectsPrivacy() throws Exception {
+    String endpoint = "/api/users/me/profile-art-text";
+    String body = "{\"userId\":" + learner.getId() + ",\"profileArtText\":\"  x\\n y \"}";
+    mvc.perform(put(endpoint).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isUnauthorized());
+    for (String id : List.of("", "\"userId\":null,", "\"userId\":\"1\",", "\"userId\":1.5,", "\"userId\":1.0000000000000001,",
+        "\"userId\":9223372036854775808,", "\"userId\":-9223372036854775809,")) {
+      mvc.perform(put(endpoint).with(user(UserDetailsImpl.build(learner))).contentType(MediaType.APPLICATION_JSON)
+          .content("{" + id + "\"profileArtText\":\"x\"}")).andExpect(status().isBadRequest());
+    }
+    mvc.perform(put(endpoint).with(user(UserDetailsImpl.build(other))).contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isConflict());
+    for (String text : List.of("\\u202e", "\\t", "x".repeat(4001), "\\n".repeat(40))) {
+      mvc.perform(put(endpoint).with(user(UserDetailsImpl.build(learner))).contentType(MediaType.APPLICATION_JSON)
+          .content("{\"userId\":" + learner.getId() + ",\"profileArtText\":\"" + text + "\"}")).andExpect(status().isBadRequest());
+    }
+    mvc.perform(put(endpoint).with(user(UserDetailsImpl.build(learner))).contentType(MediaType.APPLICATION_JSON).content(body))
+        .andExpect(status().isOk()).andExpect(jsonPath("profileArtText").value("  x\n y "));
+    mvc.perform(profile(learner)).andExpect(jsonPath("profileArtText").value("  x\n y "));
+    String unicodeText = "Привет, мир!\n⠓⠑⠇⠇⠕ 😀";
+    byte[] unicodeBody = ("{\"userId\":" + learner.getId() + ",\"profileArtText\":\"Привет, мир!\\n⠓⠑⠇⠇⠕ 😀\"}")
+        .getBytes(StandardCharsets.UTF_8);
+    mvc.perform(put(endpoint).with(user(UserDetailsImpl.build(learner)))
+        .contentType(new MediaType("application", "json")).content(unicodeBody))
+        .andExpect(status().isOk()).andExpect(jsonPath("profileArtText").value(unicodeText));
+    mvc.perform(profile(learner)).andExpect(jsonPath("profileArtText").value(unicodeText));
+    jdbc.update("UPDATE users SET private_profile=TRUE WHERE id=?", learner.getId());
+    mvc.perform(profile(learner)).andExpect(jsonPath("profileArtText").doesNotExist());
+    mvc.perform(profile(learner).with(user(UserDetailsImpl.build(other)))).andExpect(jsonPath("profileArtText").doesNotExist());
+    mvc.perform(profile(learner).with(user(UserDetailsImpl.build(learner)))).andExpect(jsonPath("profileArtText").value(unicodeText));
+    mvc.perform(put(endpoint).with(user(UserDetailsImpl.build(learner))).contentType(MediaType.APPLICATION_JSON)
+        .content("{\"userId\":" + learner.getId() + ",\"profileArtText\":null}")).andExpect(status().isOk());
+    assertThat(jdbc.queryForObject("SELECT profile_art_text FROM users WHERE id=?", String.class, learner.getId())).isNull();
+  }
+
+  @Test
+  void profileArtIsValidatedPrivateAndOwnedByPrincipal() throws Exception {
+    String endpoint = "/api/users/me/profile-art";
+    mvc.perform(put(endpoint).contentType(MediaType.APPLICATION_JSON).content("{\"profileArtId\":\"cat\"}"))
+        .andExpect(status().isUnauthorized());
+    for (String body : List.of("{}", "{\"profileArtId\":5}", "{\"profileArtId\":\"unknown\"}", "{\"profileArtId\":\"\"}")) {
+      mvc.perform(put(endpoint).with(user(UserDetailsImpl.build(learner)))
+          .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+    }
+    for (String id : List.of("code", "anime", "cat", "space", "flower")) {
+      mvc.perform(put(endpoint + "?userId=" + other.getId()).with(user(UserDetailsImpl.build(learner)))
+          .contentType(MediaType.APPLICATION_JSON).content("{\"profileArtId\":\"" + id + "\"}"))
+          .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+          .andExpect(jsonPath("profileArtId").value(id));
+    }
+    assertThat(jdbc.queryForObject("SELECT profile_art_id FROM users WHERE id = ?", String.class, other.getId())).isNull();
+    mvc.perform(profile(learner)).andExpect(jsonPath("profileArtId").value("flower"));
+    jdbc.update("UPDATE users SET private_profile = TRUE WHERE id = ?", learner.getId());
+    mvc.perform(profile(learner)).andExpect(jsonPath("accessible").value(false)).andExpect(jsonPath("profileArtId").doesNotExist());
+    mvc.perform(profile(learner).with(user(UserDetailsImpl.build(other)))).andExpect(jsonPath("profileArtId").doesNotExist());
+    mvc.perform(profile(learner).with(user(UserDetailsImpl.build(learner)))).andExpect(jsonPath("profileArtId").value("flower"));
+    mvc.perform(put(endpoint).with(user(UserDetailsImpl.build(learner)))
+        .contentType(MediaType.APPLICATION_JSON).content("{\"profileArtId\":null}"))
+        .andExpect(status().isOk()).andExpect(jsonPath("profileArtId").doesNotExist());
+    assertThat(jdbc.queryForObject("SELECT profile_art_id FROM users WHERE id = ?", String.class, learner.getId())).isNull();
+  }
+
+  @Test
   void publicProfileExposesOnlySafeStatsAndCountsAcceptedTasksOnce() throws Exception {
     LocalDate today = LocalDate.now(ACTIVITY_ZONE);
     attempt(learner, code, today, SubmissionStatus.FINISHED, Verdict.AC, true);
@@ -120,13 +185,18 @@ class UserProfileIntegrationTest {
     attempt(other, quiz, today, SubmissionStatus.FINISHED, Verdict.AC, true);
     friendship(learner, other);
     em.flush();
+    jdbc.update("INSERT INTO user_task_rating (user_id, task_id, points, submission_id, awarded_at) "
+        + "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)", learner.getId(), code.getId(), 100, UUID.randomUUID());
+    jdbc.update("INSERT INTO user_task_rating (user_id, task_id, points, submission_id, awarded_at) "
+        + "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)", learner.getId(), numeric.getId(), 200, UUID.randomUUID());
     mvc.perform(profile(learner))
         .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
         .andExpect(jsonPath("id").value(learner.getId().intValue()))
         .andExpect(jsonPath("username").value(learner.getUsername()))
         .andExpect(jsonPath("privateProfile").value(false)).andExpect(jsonPath("accessible").value(true))
         .andExpect(jsonPath("registeredAt").isNotEmpty())
-        .andExpect(jsonPath("experience.level").value(1)).andExpect(jsonPath("experience.totalXp").value(0))
+        .andExpect(jsonPath("rating").value(300))
+        .andExpect(jsonPath("experience").doesNotExist())
         .andExpect(jsonPath("solvedTasks").value(1)).andExpect(jsonPath("submissionCount").value(5))
         .andExpect(jsonPath("friendCount").value(1))
         .andExpect(jsonPath("email").doesNotExist()).andExpect(jsonPath("tgId").doesNotExist())
@@ -165,10 +235,13 @@ class UserProfileIntegrationTest {
     friendship(learner, other);
     avatar(learner);
     jdbc.update("UPDATE users SET private_profile = TRUE WHERE id = ?", learner.getId());
+    jdbc.update("INSERT INTO user_task_rating (user_id, task_id, points, submission_id, awarded_at) "
+        + "VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)", learner.getId(), code.getId(), 100, UUID.randomUUID());
     for (MockHttpServletRequestBuilder request : List.of(profile(learner), profile(learner).with(user(UserDetailsImpl.build(other))))) {
       mvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("accessible").value(false))
           .andExpect(jsonPath("privateProfile").value(true)).andExpect(jsonPath("hasAvatar").value(false))
-          .andExpect(jsonPath("registeredAt").doesNotExist()).andExpect(jsonPath("experience").doesNotExist())
+          .andExpect(jsonPath("registeredAt").doesNotExist()).andExpect(jsonPath("rating").doesNotExist())
+          .andExpect(jsonPath("experience").doesNotExist())
           .andExpect(jsonPath("solvedTasks").doesNotExist()).andExpect(jsonPath("submissionCount").doesNotExist())
           .andExpect(jsonPath("friendCount").doesNotExist()).andExpect(jsonPath("email").doesNotExist());
     }
@@ -182,6 +255,7 @@ class UserProfileIntegrationTest {
     }
     mvc.perform(profile(learner).with(user(UserDetailsImpl.build(learner))))
         .andExpect(status().isOk()).andExpect(jsonPath("accessible").value(true))
+        .andExpect(jsonPath("rating").value(100))
         .andExpect(jsonPath("hasAvatar").value(true)).andExpect(jsonPath("registeredAt").isNotEmpty());
   }
 

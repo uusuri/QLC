@@ -142,9 +142,4 @@ public class MonitoringTimedAspect {
     final String metricName = generateMetricName(pjp, timed);
     return timeThisMethod(pjp, timed, metricName);
   }
-
-  public Object timeThisMethod(ProceedingJoinPoint pjp, MonitoringTimed timed) throws Throwable {
-    final String metricName = generateMetricName(pjp, timed);
-    return timeThisMethod(pjp, timed, metricName);
-  }
 }

@@ -17,6 +17,8 @@ async function fixture(context, role='ROLE_USER') {
     let body;
     if(path==='/api/auth/me') body={id:999,username:'design_tester',email:'visual-test@example.invalid',role};
     else if(path==='/api/users/me/learning-courses') body=progress;
+    else if(path==='/api/users/me/rating') body={rating:120,rank:3,totalUsers:42};
+    else if(path==='/api/leaderboard') body={entries:[{rank:1,username:'alice',rating:300,solvedTasks:20},{rank:2,username:'bob',rating:200,solvedTasks:10}],me:{rank:7,username:'design_tester',rating:120,solvedTasks:6}};
     else if(path==='/api/cart') body={courseIds:[1]};
     else if(path==='/api/catalog/courses') body=[{...course,lessonsCount:1}];
     else if(path==='/api/catalog/courses/2') body={course,modules:[{module:moduleItem,lessons:[lesson]}]};
@@ -62,7 +64,6 @@ async function inspect(page, name, width) {
     await page.getByRole('button',{name:'Войти',exact:false}).first().click();
     assert(await page.locator('[aria-invalid=true]').count()>0,'Empty login should validate');
     await inspect(page,'login-validation',width);
-    if(width===360){await page.goto(base+'/');await page.getByRole('button',{name:'Открыть меню'}).click();await page.getByRole('navigation',{name:'Мобильная навигация'}).waitFor();await inspect(page,'mobile-menu',width);await page.keyboard.press('Escape');assert(!await page.getByRole('navigation',{name:'Мобильная навигация'}).count());}
     await context.close();
     const auth=await browser.newContext({viewport:{width,height:900},reducedMotion:'reduce'});
     await fixture(auth);

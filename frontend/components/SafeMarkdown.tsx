@@ -60,7 +60,7 @@ type SafeMarkdownProps = {
 const codeTokens = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:abstract|boolean|break|case|catch|class|const|continue|default|do|double|else|enum|extends|final|float|for|if|implements|import|instanceof|int|interface|long|new|package|private|protected|public|return|short|static|switch|this|throw|throws|try|void|while)\b|\b(?:String|System|Scanner|Files|Path|HttpClient|Main|Integer|Double|Boolean)\b|\b(?:true|false|null)\b|\b\d+(?:\.\d+)?\b/g;
 
 function getCodeTokenClass(token: string) {
-  if (token.startsWith("//") || token.startsWith("/*")) return "text-[#6f8174]";
+  if (token.startsWith("//") || token.startsWith("/*")) return "text-[#7A7A7A]";
   if (token.startsWith('"') || token.startsWith("'")) return "text-[#f6c177]";
   if (/^(true|false|null)$/.test(token)) return "text-[#c6a0f6]";
   if (/^\d/.test(token)) return "text-[#8bd5ca]";
@@ -466,7 +466,7 @@ function renderBlock(block: MarkdownBlock, index: number, tone: MarkdownTone): R
         tabIndex={0}
         key={index}
       >
-        <code className="font-mono text-[#e8ece8]">{renderCode(block.code)}</code>
+        <code className="font-mono text-[#E8E8E8]">{renderCode(block.code)}</code>
       </pre>
     );
   }

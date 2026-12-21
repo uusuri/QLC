@@ -8,10 +8,11 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { CourseArtwork } from "@/components/DesignKit";
 import { useAuth } from "@/components/AuthProvider";
 import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
 import { ContinueLearningCard } from "@/components/ContinueLearning";
-import { ExperienceProgress } from "@/components/ExperienceProgress";
+import { Leaderboard } from "@/components/Leaderboard";
+import { RatingSummary } from "@/components/RatingSummary";
 import { ProfileSocial } from "@/components/ProfileSocial";
+import { ProfileArtEditor } from "@/components/ProfileArt";
 import { PageState } from "@/components/PageState";
 import { Alert, ButtonLink, Progress } from "@/components/ui";
 import { deleteMyAvatar, formatRussianCountWord, getMyAvatar, getMyLearningCourses, requestEmailVerification, uploadMyAvatar } from "@/services/api";
@@ -184,15 +185,16 @@ export default function ProfilePage() {
   const overallProgress = totalTasks > 0 ? Math.floor((solvedTasks / totalTasks) * 100) : 0;
   const hasRealEmail = !user.email.toLowerCase().endsWith("@telegram.local");
 
-  return <div className="kit-shell"><SiteHeader /><main className="kit-page" id="main-content" tabIndex={-1}>
-    <header className="kit-profile-header">
+  return <div className="kit-shell"><main className="kit-page" id="main-content" tabIndex={-1}>
+    <div className="kit-back-row"><Link className="qlc-text-link" href="/">← На главную</Link></div>
+    <header className="kit-profile-header md:!grid-cols-[136px_minmax(0,1fr)_minmax(0,1fr)]">
       <div className="kit-avatar">{avatarUrl ? <img alt={`Аватар ${user.username}`} src={avatarUrl} /> : <span aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</span>}</div>
       <div className="kit-profile-details">
         <div>
-          <p className="qlc-eyebrow">Личный кабинет</p>
           <h1>@{user.username}</h1>
           <p className="kit-profile-email">{hasRealEmail ? user.email : "Почта не привязана"}</p>
         </div>
+        <RatingSummary key={user.id} userId={user.id} />
         <input ref={avatarInput} accept="image/jpeg,image/png" className="sr-only" onChange={(event) => void handleAvatarChange(event)} tabIndex={-1} type="file" />
         <div className="kit-profile-avatar-controls">
           <div className="kit-profile-avatar-actions">
@@ -205,8 +207,8 @@ export default function ProfilePage() {
           </div>}
         </div>
       </div>
+      <ProfileArtEditor key={`${user.id}:${user.username}`} username={user.username} userId={user.id} />
     </header>
-    <ExperienceProgress key={user.id} userId={user.id} />
     <ProfileSocial key={`social:${user.id}`} user={user} />
     {hasRealEmail && user.emailVerified === false && <Alert title="Подтвердите почту" tone="warning">
       <p>Проверьте {user.email} или запросите письмо. Подтверждённый адрес поможет восстановить доступ.</p>
@@ -218,8 +220,17 @@ export default function ProfilePage() {
     <dl className="kit-stats"><div><dt>Мои курсы</dt><dd>{courseList.length}</dd></div><div><dt>Решено задач</dt><dd>{solvedTasks}</dd></div><div><dt>Прогресс по задачам</dt><dd>{totalTasks > 0 ? `${overallProgress}%` : "—"}</dd></div></dl>
     <Progress label={`Решено ${solvedTasks} из ${totalTasks} задач`} value={totalTasks > 0 ? overallProgress : null} />
     {nextLesson && <ContinueLearningCard nextLesson={nextLesson} />}
-    <section className="py-10"><div className="kit-program-heading"><h2>Мои курсы</h2><Link className="qlc-text-link text-muted" href="/courses">Найти новый курс ↗</Link></div>
-    {!courseList.length ? <Alert title="Здесь начнётся ваше обучение" tone="neutral"><p>Выберите первый курс. Здесь появятся уроки и прогресс по задачам.</p><ButtonLink className="mt-5" href="/courses">Выбрать курс →</ButtonLink></Alert> : <div className="kit-profile-courses">{courseList.map(course => {
+    <Leaderboard key={`leaderboard:${user.id}`} />
+    <section aria-labelledby="profile-contests-title" className="kit-contests-entry">
+      <div className="min-w-0">
+        <p className="qlc-eyebrow text-muted">Соревнования</p>
+        <h2 id="profile-contests-title">Контесты</h2>
+        <p>Приватные ICPC-контесты: решайте задачи на время и соревнуйтесь с друзьями.</p>
+      </div>
+      <ButtonLink href="/contests" variant="secondary">Контесты →</ButtonLink>
+    </section>
+    <section className="py-10"><div className="kit-program-heading"><h2>Мои курсы</h2><Link className="qlc-text-link text-muted" href="/">Найти новый курс ↗</Link></div>
+    {!courseList.length ? <Alert title="Здесь начнётся ваше обучение" tone="neutral"><p>Выберите первый курс. Здесь появятся уроки и прогресс по задачам.</p><ButtonLink className="mt-5" href="/">Выбрать курс →</ButtonLink></Alert> : <div className="kit-profile-courses">{courseList.map(course => {
       const courseNext = getNextLearningLesson([course]);
       return <article className="kit-learning-card" key={course.id}>
         <header><CourseArtwork title={course.name} /><div className="min-w-0"><h3><Link href={`/courses/course-${course.id}`}>{course.name}</Link></h3>{course.multilingual && <p>Язык решений: {course.selectedLanguage ? courseLanguage(course.selectedLanguage).label : "не выбран"}</p>}<p>{course.modules.length} {formatRussianCountWord(course.modules.length, ["модуль", "модуля", "модулей"])} · {course.modules.reduce((sum, m) => sum + m.lessons.length, 0)} {formatRussianCountWord(course.modules.reduce((sum, m) => sum + m.lessons.length, 0), ["урок", "урока", "уроков"])}</p></div></header>

@@ -2,15 +2,15 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui";
-import { createCodeRun, getCodeRun } from "@/services/api";
+import { createCodeRun, createContestCodeRun, getCodeRun } from "@/services/api";
 import { MAX_RUN_TESTS, publicExampleTests, runStatusLabel, runTestsError, type CodeRunResult, type RunTest } from "@/services/codeRuns";
 import type { SubmissionLanguage } from "@/types";
 
 type Test = RunTest & { label: string; id: number };
 type Props = { taskId: number; statement: string; language: SubmissionLanguage; source: string;
-  disabled: boolean; children: ReactNode };
+  disabled: boolean; children: ReactNode; contestId?: number; contestPosition?: number };
 
-export function CodeRunPanel({ taskId, statement, language, source, disabled, children }: Props) {
+export function CodeRunPanel({ taskId, statement, language, source, disabled, children, contestId, contestPosition }: Props) {
   const [tests, setTests] = useState<Test[]>(() => {
     const examples = publicExampleTests(statement);
     return examples.length ? examples.map((test, id) => ({ ...test, id, label: `Пример ${id + 1}` }))
@@ -69,8 +69,12 @@ export function CodeRunPanel({ taskId, statement, language, source, disabled, ch
       }
     };
     try {
-      receive(await createCodeRun(taskId, { language, sourceCode: source,
-        tests: tests.map(({ input, output }) => ({ input, output })) }, controller.signal));
+      const payload = { language, sourceCode: source,
+        tests: tests.map(({ input, output }) => ({ input, output })) };
+      const created = contestId !== undefined && contestPosition !== undefined
+        ? await createContestCodeRun(contestId, contestPosition, payload, controller.signal)
+        : await createCodeRun(taskId, payload, controller.signal);
+      receive(created);
     } catch (reason) { fail(reason); }
   };
 
@@ -130,7 +134,7 @@ export function CodeRunPanel({ taskId, statement, language, source, disabled, ch
           {testResult.stderr && <><p className="mt-3 text-xs text-muted">stderr</p><pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-words text-sm">{testResult.stderr}</pre></>}
           {testResult.outputTruncated && <p className="mt-2 text-xs text-muted">Вывод сокращён до 16 КБ на поток.</p>}
         </>}
-        {!busy && !result && !error && !validation && <p className="text-xs text-muted">Пробный запуск не влияет на прогресс и XP.</p>}
+        {!busy && !result && !error && !validation && <p className="text-xs text-muted">Пробный запуск не влияет на прогресс и рейтинг.</p>}
       </div>
     </section>
   </>;

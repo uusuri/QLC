@@ -10,26 +10,28 @@ import type {
   AuthErrorCode,
   AuthResponseDto,
   AuthUserDto,
+  AnswerPayload,
   CartResponseDto,
+  ContestCreatePayload,
+  ContestDto,
+  ContestLeaderboardDto,
   CourseAccessResponseDto,
   CourseCatalogBackendDto,
   CourseLearningViewDto,
   CourseStructureResponseDto,
   MyCourseProgressDto,
-  ExperienceSummaryDto,
+  LeaderboardDto,
+  RatingSummaryDto,
   FriendUserDto,
   FriendRequestsDto,
   UserProfileDto,
   UserActivityDto,
   DailySubmissionsDto,
-  CourseAccessCopyDto,
-  CourseAccessStatus,
   CourseDto,
   LessonLearnResponseDto,
   LessonLearningViewDto,
   LessonTaskOutlineDto,
   LoginUserPayload,
-  LoginNoteDto,
   PaymentMethodDto,
   RegisterUserPayload,
   SubmissionCreatePayload,
@@ -39,7 +41,8 @@ import type {
   SubmissionHistoryDetailDto,
   TelegramAuthPayload
 } from "@/types";
-import { parseExperienceSummary } from "./experience";
+import { parseLeaderboard, parseRatingSummary } from "./rating";
+import { parseContest, parseContestLeaderboard, parseContestList } from "./contests";
 import { groupCourseModules } from "./courseLevels";
 
 const API_BASE_URL = (
@@ -269,10 +272,6 @@ export function formatLessonsLabel(lessonsCount: number) {
   return `${lessonsCount} ${formatRussianCountWord(lessonsCount, ["урок", "урока", "уроков"])}`;
 }
 
-export function formatCoursesLabel(coursesCount: number) {
-  return `${coursesCount} ${formatRussianCountWord(coursesCount, ["курс", "курса", "курсов"])}`;
-}
-
 function mapAdminCourseToCatalogCourse(course: AdminCourseDto, lessonsCount = 0): CourseDto {
   const price = formatRubPrice(course.price);
   const oldPrice = formatRubPrice(price.amount > 0 ? price.amount * 2 : null);
@@ -292,25 +291,6 @@ function mapAdminCourseToCatalogCourse(course: AdminCourseDto, lessonsCount = 0)
   };
 }
 
-// Тексты состояний доступа в checkout.
-export const COURSE_ACCESS_COPY: Record<CourseAccessStatus, CourseAccessCopyDto> = {
-  open: {
-    label: "Открыт",
-    title: "Курс открыт",
-    description: "Доступ уже активирован. Можно сразу продолжить обучение."
-  },
-  locked: {
-    label: "Требуется оплата",
-    title: "Требуется оплата",
-    description: "После успешной оплаты курс появится в профиле, а материалы станут доступны."
-  },
-  pending: {
-    label: "Ожидает оплаты",
-    title: "Платеж готовится",
-    description: "Платеж обрабатывается. Как только он подтвердится, доступ откроется автоматически."
-  }
-};
-
 const paymentMethodsMock: PaymentMethodDto[] = [
   {
     id: "stars",
@@ -325,21 +305,6 @@ const paymentMethodsMock: PaymentMethodDto[] = [
     description: "Скоро появится.",
     tag: "soon",
     enabled: false
-  }
-];
-
-const loginNotesMock: LoginNoteDto[] = [
-  {
-    id: "username-password",
-    title: "Логин и пароль"
-  },
-  {
-    id: "local-token",
-    title: "Сессия сохраняется в браузере"
-  },
-  {
-    id: "authorized-submission",
-    title: "Решения отправляются только после входа"
   }
 ];
 
@@ -555,6 +520,10 @@ export async function updateProfilePrivacy(privateProfile: boolean): Promise<{ p
   return apiRequest("/api/users/me/privacy", { auth: true, method: "PUT", body: JSON.stringify({ privateProfile }) });
 }
 
+export async function updateProfileArtText(userId: number, profileArtText: string | null): Promise<{ profileArtText: string | null }> {
+  return apiRequest("/api/users/me/profile-art-text", { auth: true, method: "PUT", body: JSON.stringify({ userId, profileArtText }) });
+}
+
 export async function searchUsers(query: string, signal?: AbortSignal): Promise<FriendUserDto[]> {
   return apiRequest(`/api/users/search?q=${encodeURIComponent(query.trim())}`, { auth: true, signal });
 }
@@ -664,19 +633,9 @@ export async function getPaymentMethods(): Promise<PaymentMethodDto[]> {
   return paymentMethodsMock;
 }
 
-// Возвращает тезисы для минималистичного login-экрана.
-export async function getLoginNotes(): Promise<LoginNoteDto[]> {
-  return loginNotesMock;
-}
-
 // Загружает список курсов из текущего backend CourseController.
 export async function getAdminCourses(): Promise<AdminCourseDto[]> {
   return apiRequest<AdminCourseDto[]>("/api/courses");
-}
-
-// Загружает один курс по backend ID.
-export async function getAdminCourseById(id: number): Promise<AdminCourseDto> {
-  return apiRequest<AdminCourseDto>(`/api/courses/${id}`);
 }
 
 // Создает курс через POST /api/courses.
@@ -705,11 +664,6 @@ export async function updateAdminCourse(
 // Загружает модули только для выбранного курса.
 export async function getAdminModules(courseId: number): Promise<AdminModuleDto[]> {
   return apiRequest<AdminModuleDto[]>(`/api/courses/${courseId}/modules`);
-}
-
-// Загружает один модуль по backend ID.
-export async function getAdminModuleById(id: number): Promise<AdminModuleDto> {
-  return apiRequest<AdminModuleDto>(`/api/modules/${id}`);
 }
 
 // Создает модуль внутри выбранного курса.
@@ -777,11 +731,6 @@ export async function getAdminTasks(lessonId: number): Promise<AdminTaskDto[]> {
 
 export async function getLessonTaskOutlines(lessonId: number): Promise<LessonTaskOutlineDto[]> {
   return apiRequest<LessonTaskOutlineDto[]>(`/api/lessons/${lessonId}/task-outline`);
-}
-
-// Загружает одну задачу по backend ID.
-export async function getAdminTaskById(id: number): Promise<AdminTaskDto> {
-  return apiRequest<AdminTaskDto>(`/api/tasks/${id}`, { auth: true });
 }
 
 // Создает задачу внутри выбранного урока.
@@ -855,13 +804,19 @@ export async function getSubmissionHistoryDetail(taskId: number, id: string, sig
   return apiRequest<SubmissionHistoryDetailDto>(`/api/tasks/${taskId}/submissions/${encodeURIComponent(id)}`, { auth: true, signal });
 }
 
+function notifyCartUpdated() {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("qlc:cart-updated"));
+}
+
 // Добавляет курс в корзину текущего пользователя.
 export async function addCourseToCart(courseId: number): Promise<CartResponseDto> {
-  return apiRequest<CartResponseDto>("/api/cart/items", {
+  const cart = await apiRequest<CartResponseDto>("/api/cart/items", {
     auth: true,
     method: "POST",
     body: JSON.stringify({ courseId })
   });
+  notifyCartUpdated();
+  return cart;
 }
 
 // Возвращает содержимое корзины текущего пользователя.
@@ -871,10 +826,12 @@ export async function getCart(): Promise<CartResponseDto> {
 
 // Выполняет mock-оплату содержимого корзины и открывает доступ к курсам.
 export async function purchaseCart(): Promise<AdminCourseDto[]> {
-  return apiRequest<AdminCourseDto[]>("/api/purchase/checkout", {
+  const courses = await apiRequest<AdminCourseDto[]>("/api/purchase/checkout", {
     auth: true,
     method: "POST"
   });
+  notifyCartUpdated();
+  return courses;
 }
 
 // Возвращает все купленные курсы, модули, уроки и реальный прогресс текущего ученика.
@@ -883,8 +840,12 @@ export async function getMyLearningCourses(): Promise<MyCourseProgressDto[]> {
   return apiRequest<MyCourseProgressDto[]>("/api/users/me/learning-courses", { auth: true });
 }
 
-export async function getMyExperience(signal?: AbortSignal): Promise<ExperienceSummaryDto> {
-  return parseExperienceSummary(await apiRequest<unknown>("/api/users/me/experience", { auth: true, signal }));
+export async function getMyRating(signal?: AbortSignal): Promise<RatingSummaryDto> {
+  return parseRatingSummary(await apiRequest<unknown>("/api/users/me/rating", { auth: true, signal }));
+}
+
+export async function getLeaderboard(signal?: AbortSignal): Promise<LeaderboardDto> {
+  return parseLeaderboard(await apiRequest<unknown>("/api/leaderboard", { auth: true, signal }));
 }
 
 // Serialize position writes so fast task switching cannot restore an older task.
@@ -926,4 +887,109 @@ export async function selectCourseLanguage(courseId: number, selectedLanguage: i
 
 export async function getLessonTheory(id: number): Promise<{ contentMd: string | null; language: import("@/types").SubmissionLanguage | null; fallback: boolean }> {
   return apiRequest(`/api/lessons/${id}/theory`, { auth: true, cache: "no-store" });
+}
+
+// --- Приватные ICPC-контесты ---
+
+function createIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+}
+
+export async function getMyContests(signal?: AbortSignal): Promise<ContestDto[]> {
+  return parseContestList(await apiRequest<unknown>("/api/contests", { auth: true, signal, cache: "no-store" }));
+}
+
+export async function getContest(id: number, signal?: AbortSignal): Promise<ContestDto> {
+  return parseContest(await apiRequest<unknown>(`/api/contests/${id}`, { auth: true, signal, cache: "no-store" }));
+}
+
+export async function joinContest(token: string, signal?: AbortSignal): Promise<ContestDto> {
+  return parseContest(await apiRequest<unknown>(`/api/contests/join/${encodeURIComponent(token)}`, {
+    auth: true,
+    method: "POST",
+    signal,
+    cache: "no-store"
+  }));
+}
+
+export async function createContest(payload: ContestCreatePayload): Promise<ContestDto> {
+  return parseContest(await apiRequest<unknown>("/api/contests", {
+    auth: true,
+    method: "POST",
+    body: JSON.stringify(payload),
+    cache: "no-store"
+  }));
+}
+
+export async function getContestTask(id: number, position: number, signal?: AbortSignal): Promise<import("@/types").LearnerTaskDto> {
+  return apiRequest<import("@/types").LearnerTaskDto>(`/api/contests/${id}/tasks/${position}`, {
+    auth: true,
+    signal,
+    cache: "no-store"
+  });
+}
+
+export async function createContestSubmission(
+  id: number,
+  position: number,
+  payload: SubmissionCreatePayload,
+  signal?: AbortSignal
+): Promise<SubmissionCreatedResponseDto> {
+  if (!getAuthToken()) {
+    throw new AuthClientError("missing_token", "Чтобы отправить решение, войдите в аккаунт.");
+  }
+
+  return apiRequest<SubmissionCreatedResponseDto>(`/api/contests/${id}/tasks/${position}/submissions`, {
+    auth: true,
+    method: "POST",
+    body: JSON.stringify(payload),
+    signal,
+    cache: "no-store",
+    headers: { "Idempotency-Key": createIdempotencyKey() }
+  });
+}
+
+export async function submitContestAnswer(
+  id: number,
+  position: number,
+  payload: AnswerPayload,
+  signal?: AbortSignal
+): Promise<SubmissionResponseDto> {
+  return apiRequest<SubmissionResponseDto>(`/api/contests/${id}/tasks/${position}/answers`, {
+    auth: true,
+    method: "POST",
+    body: JSON.stringify(payload),
+    signal,
+    cache: "no-store"
+  });
+}
+
+export async function createContestCodeRun(
+  id: number,
+  position: number,
+  payload: {
+    language: import("@/types").SubmissionLanguage;
+    sourceCode: string;
+    tests: import("./codeRuns").RunTest[];
+  },
+  signal?: AbortSignal
+): Promise<import("./codeRuns").CodeRunResult> {
+  return apiRequest(`/api/contests/${id}/tasks/${position}/runs`, {
+    auth: true,
+    method: "POST",
+    body: JSON.stringify(payload),
+    signal,
+    cache: "no-store"
+  });
+}
+
+export async function getContestLeaderboard(id: number, signal?: AbortSignal): Promise<ContestLeaderboardDto> {
+  return parseContestLeaderboard(await apiRequest<unknown>(`/api/contests/${id}/leaderboard`, {
+    auth: true,
+    signal,
+    cache: "no-store"
+  }));
 }
