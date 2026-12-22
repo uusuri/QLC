@@ -21,6 +21,6 @@ export function CourseArtwork({ title, className = "" }: { title: string; classN
   return <img alt="" className={`kit-course-art ${className}`} height={300} loading="lazy" src={courseArtworkPath(title)} width={640} />;
 }
 
-export function KitIcon({ name, className = "" }: { name: "diamond" | "menu" | "close" | "search" | "arrow" | "play" | "check" | "code" | "user" | "info" | "warning" | "eye"; className?: string }) {
+export function KitIcon({ name, className = "" }: { name: "diamond" | "menu" | "close" | "search" | "arrow" | "play" | "check" | "code" | "user" | "info" | "warning" | "eye" | "grid"; className?: string }) {
   return <span aria-hidden="true" className={`kit-icon ${className}`} style={{ "--icon": `url(/design/utility-icons/${name}.svg)` } as CSSProperties} />;
 }

@@ -5,7 +5,7 @@ import { courseLanguage } from "@/components/courseLanguages";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 
-import { CourseArtwork } from "@/components/DesignKit";
+import { CourseArtwork, KitIcon } from "@/components/DesignKit";
 import { useAuth } from "@/components/AuthProvider";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ContinueLearningCard } from "@/components/ContinueLearning";
@@ -217,19 +217,31 @@ export default function ProfilePage() {
       </button>
       {emailNotice && <p className="mt-2 text-sm" role="status">{emailNotice}</p>}
     </Alert>}
-    <dl className="kit-stats"><div><dt>Мои курсы</dt><dd>{courseList.length}</dd></div><div><dt>Решено задач</dt><dd>{solvedTasks}</dd></div><div><dt>Прогресс по задачам</dt><dd>{totalTasks > 0 ? `${overallProgress}%` : "—"}</dd></div></dl>
-    <Progress label={`Решено ${solvedTasks} из ${totalTasks} задач`} value={totalTasks > 0 ? overallProgress : null} />
+    <section aria-label="Сводка профиля" className="kit-profile-tiles">
+      <Link aria-label={`Мои курсы: ${courseList.length}. Перейти к списку курсов`} className="kit-profile-tile kit-profile-tile-link" href="#profile-courses">
+        <KitIcon className="kit-profile-tile-icon" name="grid" />
+        <span className="kit-profile-tile-value">{courseList.length}</span>
+        <span className="kit-profile-tile-caption">Курсы</span>
+      </Link>
+      <div className="kit-profile-tile">
+        <KitIcon className="kit-profile-tile-icon" name="check" />
+        <span className="kit-profile-tile-value">{solvedTasks}</span>
+        <span className="kit-profile-tile-caption">Решено</span>
+      </div>
+      <div className="kit-profile-tile">
+        <KitIcon className="kit-profile-tile-icon" name="play" />
+        <span className="kit-profile-tile-value">{totalTasks > 0 ? `${overallProgress}%` : "—"}</span>
+        <span className="kit-profile-tile-caption">Прогресс</span>
+      </div>
+      <Link aria-label="Контесты — перейти к соревнованиям" className="kit-profile-tile kit-profile-tile-link" href="/contests">
+        <KitIcon className="kit-profile-tile-icon" name="diamond" />
+        <span aria-hidden="true" className="kit-profile-tile-value kit-profile-tile-arrow">→</span>
+        <span className="kit-profile-tile-caption">Контесты</span>
+      </Link>
+    </section>
     {nextLesson && <ContinueLearningCard nextLesson={nextLesson} />}
     <Leaderboard key={`leaderboard:${user.id}`} />
-    <section aria-labelledby="profile-contests-title" className="kit-contests-entry">
-      <div className="min-w-0">
-        <p className="qlc-eyebrow text-muted">Соревнования</p>
-        <h2 id="profile-contests-title">Контесты</h2>
-        <p>Приватные ICPC-контесты: решайте задачи на время и соревнуйтесь с друзьями.</p>
-      </div>
-      <ButtonLink href="/contests" variant="secondary">Контесты →</ButtonLink>
-    </section>
-    <section className="py-10"><div className="kit-program-heading"><h2>Мои курсы</h2><Link className="qlc-text-link text-muted" href="/">Найти новый курс ↗</Link></div>
+    <section className="py-10" id="profile-courses"><div className="kit-program-heading"><h2>Мои курсы</h2><Link className="qlc-text-link text-muted" href="/">Найти новый курс ↗</Link></div>
     {!courseList.length ? <Alert title="Здесь начнётся ваше обучение" tone="neutral"><p>Выберите первый курс. Здесь появятся уроки и прогресс по задачам.</p><ButtonLink className="mt-5" href="/">Выбрать курс →</ButtonLink></Alert> : <div className="kit-profile-courses">{courseList.map(course => {
       const courseNext = getNextLearningLesson([course]);
       return <article className="kit-learning-card" key={course.id}>
