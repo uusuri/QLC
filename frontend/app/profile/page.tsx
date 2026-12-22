@@ -9,10 +9,11 @@ import { CourseArtwork, KitIcon } from "@/components/DesignKit";
 import { Achievements } from "@/components/AchievementsGrid";
 import { useAuth } from "@/components/AuthProvider";
 import { SiteFooter } from "@/components/SiteFooter";
-import { ContinueLearningCard } from "@/components/ContinueLearning";
+import { ContinueLearningTile } from "@/components/ContinueLearning";
 import { Leaderboard } from "@/components/Leaderboard";
 import { RatingSummary } from "@/components/RatingSummary";
 import { ProfileSocial } from "@/components/ProfileSocial";
+import { FriendsTile } from "@/components/FriendsTile";
 import { ProfileArtEditor } from "@/components/ProfileArt";
 import { PageState } from "@/components/PageState";
 import { Alert, ButtonLink, Progress } from "@/components/ui";
@@ -181,9 +182,6 @@ export default function ProfilePage() {
 
   const courseList = courses ?? [];
   const nextLesson = getNextLearningLesson(courseList);
-  const solvedTasks = courseList.reduce((total, course) => total + course.solvedTasks, 0);
-  const totalTasks = courseList.reduce((total, course) => total + course.totalTasks, 0);
-  const overallProgress = totalTasks > 0 ? Math.floor((solvedTasks / totalTasks) * 100) : 0;
   const hasRealEmail = !user.email.toLowerCase().endsWith("@telegram.local");
 
   return <div className="kit-shell"><main className="kit-page" id="main-content" tabIndex={-1}>
@@ -219,28 +217,14 @@ export default function ProfilePage() {
       {emailNotice && <p className="mt-2 text-sm" role="status">{emailNotice}</p>}
     </Alert>}
     <section aria-label="Сводка профиля" className="kit-profile-tiles">
-      <Link aria-label={`Мои курсы: ${courseList.length}. Перейти к списку курсов`} className="kit-profile-tile kit-profile-tile-link" href="#profile-courses">
-        <KitIcon className="kit-profile-tile-icon" name="grid" />
-        <span className="kit-profile-tile-value">{courseList.length}</span>
-        <span className="kit-profile-tile-caption">Курсы</span>
-      </Link>
-      <div className="kit-profile-tile">
-        <KitIcon className="kit-profile-tile-icon" name="check" />
-        <span className="kit-profile-tile-value">{solvedTasks}</span>
-        <span className="kit-profile-tile-caption">Решено</span>
-      </div>
-      <div className="kit-profile-tile">
-        <KitIcon className="kit-profile-tile-icon" name="play" />
-        <span className="kit-profile-tile-value">{totalTasks > 0 ? `${overallProgress}%` : "—"}</span>
-        <span className="kit-profile-tile-caption">Прогресс</span>
-      </div>
+      {nextLesson && <ContinueLearningTile nextLesson={nextLesson} />}
       <Link aria-label="Контесты — перейти к соревнованиям" className="kit-profile-tile kit-profile-tile-link" href="/contests">
         <KitIcon className="kit-profile-tile-icon" name="diamond" />
         <span aria-hidden="true" className="kit-profile-tile-value kit-profile-tile-arrow">→</span>
         <span className="kit-profile-tile-caption">Контесты</span>
       </Link>
+      <FriendsTile key={`friends:${user.id}`} userId={user.id} />
     </section>
-    {nextLesson && <ContinueLearningCard nextLesson={nextLesson} />}
     <Leaderboard key={`leaderboard:${user.id}`} />
     <Achievements key={`achievements:${user.id}`} />
     <section className="py-10" id="profile-courses"><div className="kit-program-heading"><h2>Мои курсы</h2><Link className="qlc-text-link text-muted" href="/">Найти новый курс ↗</Link></div>

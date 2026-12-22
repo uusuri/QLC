@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { ActivityCalendar } from "@/components/ActivityCalendar";
-import { FriendsPanel } from "@/components/FriendsPanel";
 import { profileHref } from "@/services/social";
 import { Button, Panel, PanelBody } from "@/components/ui";
 import { getPublicProfile, getUserActivity, updateProfilePrivacy } from "@/services/api";
@@ -77,6 +76,5 @@ export function ProfileSocial({ user }: { user: { id: number; username: string }
         {activity ? <ActivityCalendar activity={activity} own /> : error ? <div role="alert"><p className="text-xs text-[#FF8074]">{error}</p><Button className="mt-2" onClick={() => setAttempt(value => value + 1)} variant="secondary">Повторить</Button></div> : <p className="py-4 text-xs text-muted" role="status">Загрузка…</p>}
       </div>
     </PanelBody></Panel>
-    <FriendsPanel key={user.id} userId={user.id} />
   </div>;
 }
