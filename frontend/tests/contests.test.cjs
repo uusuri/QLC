@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const { test } = require("node:test");
 const React = require("react");
@@ -178,6 +179,35 @@ test("contest creation gate, datetime-local conversion and validation work", () 
   assert.match(contests.contestCreateError({ ...base, taskIds: Array.from({ length: 14 }, (_, index) => index + 1) }, now), /не более 13/i);
   assert.match(contests.contestCreateError({ ...base, taskIds: [10, 10] }, now), /повторяться/i);
   assert.match(contests.contestCreateError({ ...base, taskIds: [0] }, now), /ID/i);
+});
+
+test("contests page renders whole clickable cards without nested links in a responsive grid", () => {
+  const page = readFileSync(path.join(__dirname, "../app/contests/page.tsx"), "utf8");
+  const css = readFileSync(path.join(__dirname, "../app/globals.css"), "utf8");
+  const card = page.match(/<Link className="kit-contest-card" href=\{`\/contests\/\$\{contest\.id\}`\}>([\s\S]*?)<\/Link>/);
+  assert.ok(card, "contest card should be a single Link");
+  const inner = card[1];
+  assert.ok(inner.includes("<h2>{contest.title}</h2>"));
+  assert.ok(inner.includes("kit-contest-card-head"));
+  assert.ok(inner.includes("kit-contest-meta"));
+  assert.ok(inner.includes("kit-contest-card-foot"));
+  assert.ok(inner.includes("Открыть →"));
+  assert.ok(!inner.includes("<a"));
+  assert.ok(!inner.includes("<Link"));
+  assert.ok(!inner.includes("<button"));
+  assert.ok(!inner.includes("<article"));
+  assert.ok(!page.includes('className="qlc-text-link" href={`/contests/${contest.id}`}'));
+
+  assert.match(css, /\.kit-contest-list \{[^}]*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)[^}]*gap:16px/);
+  assert.match(css, /@media \(max-width:1099px\) \{[\s\S]*?\.kit-contest-list \{ grid-template-columns:repeat\(2,minmax\(0,1fr\)\); \}/);
+  assert.match(css, /@media \(max-width:767px\) \{[\s\S]*?\.kit-contest-list \{ grid-template-columns:minmax\(0,1fr\); gap:12px; \}/);
+  assert.match(css, /\.kit-contest-card \{[^}]*display:flex;[^}]*flex-direction:column;[^}]*height:100%;/);
+  assert.match(css, /\.kit-contest-card-foot \{[^}]*margin-top:auto;/);
+  assert.match(css, /\.kit-contest-card:focus-visible \{/);
+  assert.match(css, /\.kit-contest-card:hover \{[^}]*background:var\(--surface-raised\)/);
+  assert.match(css, /\.kit-contest-card \.kit-contest-card-head h2 \{/);
+  assert.ok(!css.includes(".kit-contest-card-head h2 a:hover"));
+  assert.match(css, /\.kit-contest-card:focus-visible \.kit-contest-card-hint \{[^}]*color:var\(--acid\)/);
 });
 
 test("contest leaderboard view renders headers, links, self highlight and empty state", () => {

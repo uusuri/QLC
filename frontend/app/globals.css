@@ -496,20 +496,29 @@ h1,h2,h3,h4 { font-weight:500; letter-spacing:-.03em; }
 .kit-contest-page-header .kit-lead { margin:12px 0 0; }
 .kit-contest-create-note { max-width:420px; color:var(--muted); font-size:13px; line-height:20px; }
 .kit-contest-create-note p { margin:0 0 4px; }
-.kit-contest-list { display:grid; gap:12px; margin:0; padding:0; list-style:none; }
+.kit-contest-list { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin:0; padding:0; list-style:none; }
+.kit-contest-list > li { display:flex; min-width:0; }
 .kit-contest-card,.kit-contest-header,.kit-contest-form-section,.kit-contest-invite,.kit-contest-task-panel { min-width:0; padding:20px; border:1px solid var(--line); border-radius:2px; background:var(--surface); }
-.kit-contest-card { transition:border-color .15s linear; }
-.kit-contest-card:hover { border-color:var(--line-strong); }
-.kit-contest-card-head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:8px 16px; }
+.kit-contest-card { display:flex; flex:1; flex-direction:column; height:100%; color:inherit; text-decoration:none; transition:border-color .16s linear, background-color .16s linear; }
+.kit-contest-card:hover { border-color:var(--line-strong); background:var(--surface-raised); }
+.kit-contest-card:focus-visible { outline:2px solid var(--paper); outline-offset:2px; }
+.kit-contest-card-head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:8px 12px; }
 .kit-contest-card-head h2 { font-size:22px; line-height:28px; letter-spacing:-.04em; }
-.kit-contest-card-head h2 a:hover { color:var(--acid); }
+.kit-contest-card .kit-contest-card-head h2 { margin:0; font-size:18px; line-height:24px; letter-spacing:-.03em; overflow-wrap:anywhere; }
+.kit-contest-card:hover .kit-contest-card-head h2,
+.kit-contest-card:focus-visible .kit-contest-card-head h2 { color:var(--acid); }
 .kit-contest-header { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:20px 32px; }
 .kit-contest-header-main { flex:1 1 360px; min-width:0; }
 .kit-contest-header h1 { margin:0; font-size:32px; line-height:38px; letter-spacing:-.05em; overflow-wrap:anywhere; }
 .kit-contest-meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin:16px 0 0; }
 .kit-contest-meta dt { color:var(--muted); font:400 10px/1.4 var(--font-mono); letter-spacing:.08em; text-transform:uppercase; }
 .kit-contest-meta dd { margin:6px 0 0; font:400 13px/1.4 var(--font-mono); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.kit-contest-card-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; margin-top:16px; padding-top:12px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+.kit-contest-card .kit-contest-meta { gap:8px 12px; margin:12px 0; }
+.kit-contest-card .kit-contest-meta dd { margin-top:4px; font-size:12px; }
+.kit-contest-card-foot { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; margin-top:auto; padding-top:12px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+.kit-contest-card-hint { color:var(--muted); font-family:var(--font-mono); transition:color .15s linear; }
+.kit-contest-card:hover .kit-contest-card-hint,
+.kit-contest-card:focus-visible .kit-contest-card-hint { color:var(--acid); }
 .kit-contest-countdown { display:grid; gap:6px; min-width:180px; padding:16px; border:1px solid var(--line); border-radius:2px; background:var(--ink); }
 .kit-contest-countdown span { color:var(--muted); font:400 10px/1.4 var(--font-mono); letter-spacing:.08em; text-transform:uppercase; }
 .kit-contest-countdown strong { font:500 26px/1 var(--font-mono); letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
@@ -559,9 +568,11 @@ h1,h2,h3,h4 { font-weight:500; letter-spacing:-.03em; }
 .kit-contest-task-grid { display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr); gap:24px; align-items:start; padding:20px; }
 .kit-contest-leaderboard { margin:16px 0 0; }
 @media (max-width:1099px) {
+  .kit-contest-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .kit-contest-task-grid { grid-template-columns:minmax(0,1fr); }
 }
 @media (max-width:767px) {
+  .kit-contest-list { grid-template-columns:minmax(0,1fr); gap:12px; }
   .kit-contest-page-header h1 { font-size:30px; line-height:36px; }
   .kit-contest-header h1 { font-size:26px; line-height:32px; }
   .kit-contest-card,.kit-contest-header,.kit-contest-form-section,.kit-contest-invite,.kit-contest-description { padding:16px; }

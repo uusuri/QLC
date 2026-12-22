@@ -121,9 +121,9 @@ export default function ContestsPage() {
       {list.map((contest) => {
         const status = contestWindowStatus(contest.startAt, contest.endAt, now) ?? contest.status;
         return <li key={contest.id}>
-          <article className="kit-contest-card">
+          <Link className="kit-contest-card" href={`/contests/${contest.id}`}>
             <div className="kit-contest-card-head">
-              <h2><Link href={`/contests/${contest.id}`}>{contest.title}</Link></h2>
+              <h2>{contest.title}</h2>
               <StatusBadge tone={statusTone(status)}>{contestStatusLabel(status)}</StatusBadge>
             </div>
             <dl className="kit-contest-meta">
@@ -133,9 +133,9 @@ export default function ContestsPage() {
             </dl>
             <div className="kit-contest-card-foot">
               <span>{contest.isCreator ? "Вы создатель" : `Автор: @${contest.createdByUsername}`}</span>
-              <Link className="qlc-text-link" href={`/contests/${contest.id}`}>Открыть →</Link>
+              <span className="kit-contest-card-hint" aria-hidden="true">Открыть →</span>
             </div>
-          </article>
+          </Link>
         </li>;
       })}
     </ul>}
