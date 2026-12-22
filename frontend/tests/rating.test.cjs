@@ -88,7 +88,7 @@ test("leaderboard accepts entries and null me and rejects malformed payloads", (
   }
 });
 
-test("rating summary renders rating and optional place accessibly", () => {
+test("rating summary renders rating without place accessibly", () => {
   const ranked = renderToStaticMarkup(React.createElement(RatingSummaryView,
     { summary: { rating: 120, rank: 3, totalUsers: 42 } }));
   assert.ok(ranked.includes('aria-label="Рейтинг"'));
@@ -96,7 +96,8 @@ test("rating summary renders rating and optional place accessibly", () => {
   assert.ok(ranked.includes("·"));
   assert.ok(ranked.includes("Новичок"));
   assert.ok(ranked.includes("kit-rating-title"));
-  assert.ok(ranked.includes("Место 3 из 42"));
+  assert.ok(!ranked.includes("Место"));
+  assert.ok(!ranked.includes("из 42"));
   assert.ok(ranked.includes("kit-rating"));
 
   for (const summary of [{ rating: 0, rank: 0, totalUsers: 42 }, { rating: 0, rank: 0, totalUsers: 0 }]) {

@@ -213,20 +213,7 @@ export function AuthForm({ mode, redirectTo }: AuthFormProps) {
   return (
     <form aria-busy={isLoading} className="grid min-w-0 gap-5" noValidate onSubmit={handleSubmit} ref={formRef}>
       <div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/20 pb-4">
-          <p className="qlc-eyebrow text-acid">{title}</p>
-          <span className="font-mono text-[10px] font-black uppercase tracking-[0.14em] text-white/42">
-            QLC / ACCOUNT
-          </span>
-        </div>
-        <h1 className="kit-auth-title">
-          {isRegister ? "Создайте аккаунт" : "Вход в аккаунт"}
-        </h1>
-        <p className="mt-4 text-sm leading-relaxed text-white/60">
-          {isRegister
-            ? "Один аккаунт для курсов, практики и вашего прогресса."
-            : "Введите логин или почту и пароль, чтобы продолжить обучение."}
-        </p>
+        <h1 className="kit-auth-title">{title}</h1>
       </div>
 
       <InputField

@@ -264,41 +264,37 @@ export default function NewContestPage() {
     <div className="kit-back-row"><Link className="qlc-text-link" href="/contests">← К контестам</Link></div>
     <header className="kit-contest-page-header">
       <div>
-        <p className="qlc-eyebrow text-muted">Новый контест</p>
         <h1>Создать контест</h1>
-        <p className="kit-lead">Приватный ICPC-контест: до {CONTEST_MAX_TASKS} задач, старт по расписанию и таблица лидеров.</p>
       </div>
     </header>
 
     <form className="kit-contest-form" onSubmit={handleSubmit} noValidate>
-      <section className="kit-contest-form-section" aria-labelledby="contest-main-heading">
-        <h2 id="contest-main-heading">Основное</h2>
+      <section className="kit-contest-form-section">
         <label className="kit-contest-field">Название
           <input className="kit-input" type="text" value={title} maxLength={150} required
-            onChange={(event) => setTitle(event.target.value)} placeholder="Например, Контест на выходных" />
+            onChange={(event) => setTitle(event.target.value)} />
         </label>
-        <label className="kit-contest-field">Описание (Markdown)
+        <label className="kit-contest-field">Описание
           <textarea className="kit-input kit-contest-textarea" value={descriptionMd}
-            onChange={(event) => setDescriptionMd(event.target.value)} placeholder="Правила, ссылки, примечания" />
+            onChange={(event) => setDescriptionMd(event.target.value)} />
         </label>
         <div className="kit-contest-form-row">
           <label className="kit-contest-field">Старт
             <input className="kit-input" type="datetime-local" value={startAtLocal} required
               onChange={(event) => setStartAtLocal(event.target.value)} />
           </label>
-          <label className="kit-contest-field">Длительность, минут
+          <label className="kit-contest-field">Длительность, мин
             <input className="kit-input" type="number" min={CONTEST_MIN_DURATION_MINUTES}
               max={CONTEST_MAX_DURATION_MINUTES} step={1} value={durationInput} required
               onChange={(event) => setDurationInput(event.target.value)} />
           </label>
         </div>
-        <p className="kit-contest-hint">Длительность — от {CONTEST_MIN_DURATION_MINUTES} до {CONTEST_MAX_DURATION_MINUTES} минут.</p>
       </section>
 
       <section className="kit-contest-form-section" aria-labelledby="contest-tasks-heading">
         <div className="kit-contest-card-head">
           <h2 id="contest-tasks-heading">Задачи</h2>
-          <span className="kit-contest-counter">Выбрано {selectedTasks.length} / {CONTEST_MAX_TASKS}</span>
+          <span className="kit-contest-counter">{selectedTasks.length} / {CONTEST_MAX_TASKS}</span>
         </div>
 
         <div className="kit-contest-form-row">
@@ -351,9 +347,8 @@ export default function NewContestPage() {
         {selectionError && <p className="kit-contest-error" role="alert">{selectionError}</p>}
 
         <div className="kit-contest-selected">
-          <h3>Порядок задач в контесте</h3>
           {selectedTasks.length === 0
-            ? <p className="kit-contest-hint">Выберите от 1 до {CONTEST_MAX_TASKS} задач из уроков.</p>
+            ? <p className="kit-contest-hint">1–{CONTEST_MAX_TASKS} задач</p>
             : <ol className="kit-contest-selected-list">
               {selectedTasks.map((task, index) => <li key={task.id}>
                 <span>{task.lessonName} · {contestTaskTypeLabel(task.taskType)} · {"★".repeat(task.difficulty)}{"☆".repeat(3 - task.difficulty)}</span>

@@ -79,7 +79,6 @@ export function ProfileArtEditor({ username, userId }: { username: string; userI
     <label htmlFor="profile-art-text" className="text-xs text-muted">Текст профиля</label>
     <textarea id="profile-art-text" className="mt-2 block h-32 w-full min-w-0 resize-y overflow-auto rounded border border-line bg-transparent p-2 font-mono text-sm text-white" wrap="off"
       value={draft} disabled={!loaded || loading || saving} onChange={event => { setDraft(event.target.value); setError(""); setMessage(""); }} />
-    <p className="mt-1 text-xs text-muted">До 4000 символов и 40 строк. Пробелы и переносы сохраняются.</p>
     <div className="mt-2 flex flex-wrap gap-3 text-xs">
       <button type="button" className="text-acid disabled:opacity-50" disabled={!loaded || loading || saving || draft === saved} onClick={() => void save()}>Сохранить</button>
       <button type="button" className="text-muted disabled:opacity-50" disabled={!loaded || loading || saving || !draft} onClick={() => { setDraft(""); setError(""); setMessage(""); }}>Очистить</button>
