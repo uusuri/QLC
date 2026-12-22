@@ -214,6 +214,8 @@ class ContestIntegrationTest {
         .andExpect(jsonPath("status").value("UPCOMING"))
         .andExpect(jsonPath("createdByUsername").value(creator.getUsername()))
         .andExpect(jsonPath("isCreator").value(true))
+        .andExpect(jsonPath("jurySeesSubmissions").value(false))
+        .andExpect(jsonPath("organizerParticipates").value(true))
         .andExpect(jsonPath("participantCount").value(1))
         .andExpect(jsonPath("inviteToken").isString())
         .andExpect(jsonPath("tasks", hasSize(2)))
@@ -494,6 +496,137 @@ class ContestIntegrationTest {
         .andExpect(status().isForbidden());
   }
 
+  @Test
+  void jurySeesSubmissionsAllowsOnlyCreatorWhenEnabled() throws Exception {
+    String startAt = Instant.now().minus(Duration.ofMinutes(10)).truncatedTo(ChronoUnit.SECONDS).toString();
+    ContestRef ref = createContest(creator, contestBody(startAt, 60,
+        List.of(codeTask.getId(), quizTask.getId(), numericTask.getId()), true, true));
+    join(ref, member);
+    LocalDateTime base = LocalDateTime.now().minusMinutes(5);
+    String codeSource = "int main() { return 0; } // contest source";
+    insertContestAttempt(ref.id(), member, codeTask, "CPP23", codeSource, null,
+        "FINISHED", Verdict.AC, 15L, 1024L, base);
+    insertContestAttempt(ref.id(), member, numericTask, null, null, "777",
+        "FINISHED", Verdict.AC, null, null, base.plusSeconds(1));
+
+    mvc.perform(get("/api/contests/{id}/submissions", ref.id()).with(as(creator)))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(header().stringValues("Vary", hasItem(containsString("Authorization"))))
+        .andExpect(jsonPath("$", hasSize(2)))
+        .andExpect(jsonPath("$[0].username").value(member.getUsername()))
+        .andExpect(jsonPath("$[0].taskPosition").value(3))
+        .andExpect(jsonPath("$[0].taskId").value(numericTask.getId().intValue()))
+        .andExpect(jsonPath("$[0].submittedAnswer").value("777"))
+        .andExpect(jsonPath("$[0].sourceCode").doesNotExist())
+        .andExpect(jsonPath("$[0].language").doesNotExist())
+        .andExpect(jsonPath("$[0].status").value("FINISHED"))
+        .andExpect(jsonPath("$[0].verdict").value("AC"))
+        .andExpect(jsonPath("$[1].username").value(member.getUsername()))
+        .andExpect(jsonPath("$[1].taskPosition").value(1))
+        .andExpect(jsonPath("$[1].taskId").value(codeTask.getId().intValue()))
+        .andExpect(jsonPath("$[1].language").value("CPP23"))
+        .andExpect(jsonPath("$[1].sourceCode").value(codeSource))
+        .andExpect(jsonPath("$[1].submittedAnswer").doesNotExist())
+        .andExpect(jsonPath("$[1].executionTime").value(15))
+        .andExpect(jsonPath("$[1].memoryUsed").value(1024))
+        .andExpect(jsonPath("$[1].createdAt").exists())
+        .andExpect(content().string(not(containsString("PRIVATE_JUDGE_INPUT"))))
+        .andExpect(content().string(not(containsString("PRIVATE_PASSWORD"))))
+        .andExpect(content().string(not(containsString("@example.test"))));
+
+    mvc.perform(get("/api/contests/{id}/submissions", ref.id()).with(as(member)))
+        .andExpect(status().isForbidden());
+    mvc.perform(get("/api/contests/{id}/submissions", ref.id()).with(as(outsider)))
+        .andExpect(status().isForbidden());
+    mvc.perform(get("/api/contests/{id}/submissions", ref.id()))
+        .andExpect(status().isUnauthorized());
+
+    ContestRef hidden = createContest(creator, contestBody(startAt, 60,
+        List.of(codeTask.getId()), false, true));
+    mvc.perform(get("/api/contests/{id}/submissions", hidden.id()).with(as(creator)))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void organizerParticipatesTrueAddsCreatorToLeaderboardAndAllowsSubmissions() throws Exception {
+    String startAt = Instant.now().minus(Duration.ofMinutes(10)).truncatedTo(ChronoUnit.SECONDS).toString();
+    ContestRef ref = createContest(creator, contestBody(startAt, 60,
+        List.of(codeTask.getId(), numericTask.getId()), false, true));
+
+    mvc.perform(get("/api/contests/{id}", ref.id()).with(as(creator)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("jurySeesSubmissions").value(false))
+        .andExpect(jsonPath("organizerParticipates").value(true))
+        .andExpect(jsonPath("participantCount").value(1));
+    mvc.perform(post("/api/contests/{id}/tasks/1/submissions", ref.id()).with(as(creator))
+        .header("Idempotency-Key", "organizer-code")
+        .contentType(MediaType.APPLICATION_JSON).content(codePayload()))
+        .andExpect(status().isAccepted());
+    mvc.perform(get("/api/contests/{id}/leaderboard", ref.id()).with(as(creator)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("entries", hasSize(1)))
+        .andExpect(jsonPath("entries[0].username").value(creator.getUsername()))
+        .andExpect(jsonPath("me.username").value(creator.getUsername()));
+  }
+
+  @Test
+  void organizerParticipatesFalseKeepsJuryOutOfLeaderboardAndBlocksSubmissions() throws Exception {
+    String startAt = Instant.now().minus(Duration.ofMinutes(10)).truncatedTo(ChronoUnit.SECONDS).toString();
+    ContestRef ref = createContest(creator, contestBody(startAt, 60,
+        List.of(codeTask.getId(), numericTask.getId()), false, false));
+
+    mvc.perform(get("/api/contests/{id}", ref.id()).with(as(creator)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("jurySeesSubmissions").value(false))
+        .andExpect(jsonPath("organizerParticipates").value(false))
+        .andExpect(jsonPath("participantCount").value(0));
+    org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+        "select count(*) from contest_participants where contest_id = ? and user_id = ?",
+        Long.class, ref.id(), creator.getId())).isZero();
+
+    mvc.perform(get("/api/contests/{id}/tasks/1", ref.id()).with(as(creator)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("statementMd").value("Solve code"));
+    mvc.perform(get("/api/contests/{id}/leaderboard", ref.id()).with(as(creator)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("status").value("ACTIVE"))
+        .andExpect(jsonPath("entries", hasSize(0)))
+        .andExpect(jsonPath("me").doesNotExist());
+
+    mvc.perform(post("/api/contests/{id}/tasks/1/submissions", ref.id()).with(as(creator))
+        .header("Idempotency-Key", "jury-not-participant")
+        .contentType(MediaType.APPLICATION_JSON).content(codePayload()))
+        .andExpect(status().isForbidden());
+    mvc.perform(post("/api/contests/{id}/tasks/2/answers", ref.id()).with(as(creator))
+        .contentType(MediaType.APPLICATION_JSON).content("{\"numericAnswer\":\"777\"}"))
+        .andExpect(status().isForbidden());
+    mvc.perform(post("/api/contests/{id}/tasks/1/runs", ref.id()).with(as(creator))
+        .contentType(MediaType.APPLICATION_JSON).content(runPayload()))
+        .andExpect(status().isForbidden());
+    org.assertj.core.api.Assertions.assertThat(jdbc.queryForObject(
+        "select count(*) from submissions where contest_id = ?", Long.class, ref.id())).isZero();
+
+    join(ref, member);
+    mvc.perform(get("/api/contests/{id}", ref.id()).with(as(member)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("participantCount").value(1))
+        .andExpect(jsonPath("organizerParticipates").value(false))
+        .andExpect(jsonPath("jurySeesSubmissions").value(false));
+    mvc.perform(post("/api/contests/{id}/tasks/2/answers", ref.id()).with(as(member))
+        .contentType(MediaType.APPLICATION_JSON).content("{\"numericAnswer\":\"777\"}"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("verdict").value("AC"));
+    mvc.perform(get("/api/contests/{id}/leaderboard", ref.id()).with(as(creator)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("entries", hasSize(1)))
+        .andExpect(jsonPath("entries[0].username").value(member.getUsername()))
+        .andExpect(jsonPath("entries[0].solved").value(1))
+        .andExpect(jsonPath("me").doesNotExist());
+    mvc.perform(get("/api/contests/{id}/submissions", ref.id()).with(as(creator)))
+        .andExpect(status().isForbidden());
+  }
+
   private RequestPostProcessor as(User account) {
     return user(UserDetailsImpl.build(account));
   }
@@ -515,17 +648,45 @@ class ContestIntegrationTest {
   }
 
   private String contestBody(String startAt, int duration, List<Long> taskIds) {
+    return contestBody(startAt, duration, taskIds, null, null);
+  }
+
+  private String contestBody(String startAt, int duration, List<Long> taskIds,
+      Boolean jurySeesSubmissions, Boolean organizerParticipates) {
     String ids = taskIds.stream().map(String::valueOf).collect(Collectors.joining(","));
-    return "{\"title\":\"Contest title\",\"descriptionMd\":\"Contest description\","
+    StringBuilder body = new StringBuilder("{\"title\":\"Contest title\","
+        + "\"descriptionMd\":\"Contest description\","
         + "\"startAt\":\"" + startAt + "\",\"durationMinutes\":" + duration
-        + ",\"taskIds\":[" + ids + "]}";
+        + ",\"taskIds\":[" + ids + "]");
+    if (jurySeesSubmissions != null) {
+      body.append(",\"jurySeesSubmissions\":").append(jurySeesSubmissions);
+    }
+    if (organizerParticipates != null) {
+      body.append(",\"organizerParticipates\":").append(organizerParticipates);
+    }
+    return body.append("}").toString();
   }
 
   private ContestRef createContest(User who, String startAt, int duration, List<Long> taskIds) throws Exception {
+    return createContest(who, contestBody(startAt, duration, taskIds));
+  }
+
+  private ContestRef createContest(User who, String body) throws Exception {
     mvc.perform(post("/api/contests").with(as(who))
-        .contentType(MediaType.APPLICATION_JSON).content(contestBody(startAt, duration, taskIds)))
+        .contentType(MediaType.APPLICATION_JSON).content(body))
         .andExpect(status().isCreated());
     return latestContest(who);
+  }
+
+  private void insertContestAttempt(long contestId, User user, Task task, String language,
+      String sourceCode, String submittedAnswer, String status, Verdict verdict,
+      Long executionTime, Long memoryUsed, LocalDateTime createdAt) {
+    jdbc.update("""
+        INSERT INTO submissions (id, version, task_id, user_id, language, source_code, submitted_answer,
+          status, verdict, counts_for_progress, execution_time, memory_used, created_at, retry_count, contest_id)
+        VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, FALSE, ?, ?, ?, 0, ?)
+        """, UUID.randomUUID(), task.getId(), user.getId(), language, sourceCode, submittedAnswer,
+        status, verdict == null ? null : verdict.name(), executionTime, memoryUsed, createdAt, contestId);
   }
 
   private ContestRef latestContest(User who) {

@@ -21,6 +21,8 @@ class ContestMigrationTest {
     db.execute("create table submissions(id uuid primary key, user_id bigint, created_at timestamp)");
 
     new ResourceDatabasePopulator(new ClassPathResource("db/migration/V24__private_contests.sql")).execute(dataSource);
+    new ResourceDatabasePopulator(new ClassPathResource("db/migration/V26__contest_jury_visibility.sql"))
+        .execute(dataSource);
 
     db.update("insert into users values (1), (2)");
     String token = "invite-token-0123456789012345678901234567890123";
@@ -28,6 +30,23 @@ class ContestMigrationTest {
         + "values ('Contest', 'Description', ?, 1, '2026-01-01 10:00:00', 60)", token);
     Long contestId = db.queryForObject("select id from contests where invite_token = ?", Long.class, token);
     assertThat(contestId).isNotNull();
+    assertThat(db.queryForObject(
+        "select jury_sees_submissions from contests where id = ?", Boolean.class, contestId)).isFalse();
+    assertThat(db.queryForObject(
+        "select organizer_participates from contests where id = ?", Boolean.class, contestId)).isTrue();
+    assertThatThrownBy(() -> db.update(
+        "insert into contests (title, invite_token, created_by, start_at, duration_minutes, jury_sees_submissions) "
+            + "values ('Null jury flag', 'null-jury-token', 1, '2026-01-01 10:00:00', 60, NULL)"))
+        .isInstanceOf(DataAccessException.class);
+    db.update("insert into contests (title, description_md, invite_token, created_by, start_at, duration_minutes, "
+        + "jury_sees_submissions, organizer_participates) "
+        + "values ('Jury visible', NULL, 'jury-token-012345678901234567890123456789012345', 1, "
+        + "'2026-01-01 10:00:00', 60, TRUE, FALSE)");
+    assertThat(db.queryForObject(
+        "select jury_sees_submissions from contests where title = 'Jury visible'", Boolean.class)).isTrue();
+    assertThat(db.queryForObject(
+        "select organizer_participates from contests where title = 'Jury visible'", Boolean.class)).isFalse();
+    db.update("delete from contests where title = 'Jury visible'");
 
     db.update("insert into contest_tasks (contest_id, task_id, position) values (?, 10, 1)", contestId);
     db.update("insert into contest_tasks (contest_id, task_id, position) values (?, 11, 2)", contestId);

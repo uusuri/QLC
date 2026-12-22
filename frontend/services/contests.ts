@@ -1,15 +1,19 @@
 import type {
   AdminTaskType,
+  ContestCreatePayload,
   ContestDto,
   ContestLeaderboardDto,
   ContestLeaderboardEntryDto,
   ContestStatus,
+  ContestSubmissionDto,
   ContestTaskDto
 } from "../types";
 
 const CONTEST_ERROR = "Не удалось получить данные контеста.";
 const CONTEST_LIST_ERROR = "Не удалось получить список контестов.";
 const LEADERBOARD_ERROR = "Не удалось получить таблицу лидеров контеста.";
+const CREATE_ERROR = "Некорректные данные для создания контеста.";
+const SUBMISSIONS_ERROR = "Не удалось получить посылки контеста.";
 
 export const CONTEST_CREATE_MIN_RATING = 1000;
 export const CONTEST_MIN_TASKS = 1;
@@ -76,13 +80,15 @@ export function parseContest(value: unknown): ContestDto {
   if (!isRecord(value)) throw new Error(CONTEST_ERROR);
   const {
     id, title, descriptionMd, startAt, endAt, durationMinutes, status,
-    createdByUsername, isCreator, inviteToken, participantCount, tasks
+    createdByUsername, isCreator, inviteToken, participantCount,
+    jurySeesSubmissions, organizerParticipates, tasks
   } = value;
   if (!isPositiveInteger(id) || !isNonEmptyString(title) || typeof descriptionMd !== "string"
       || !isDateString(startAt) || !isDateString(endAt) || !isPositiveInteger(durationMinutes)
       || !isContestStatus(status) || !isNonEmptyString(createdByUsername) || typeof isCreator !== "boolean"
       || (inviteToken !== null && !isNonEmptyString(inviteToken))
-      || !isNonNegativeInteger(participantCount) || !Array.isArray(tasks)) {
+      || !isNonNegativeInteger(participantCount) || typeof jurySeesSubmissions !== "boolean"
+      || typeof organizerParticipates !== "boolean" || !Array.isArray(tasks)) {
     throw new Error(CONTEST_ERROR);
   }
   const parsedTasks = tasks.map(parseContestTask);
@@ -102,7 +108,34 @@ export function parseContest(value: unknown): ContestDto {
     isCreator,
     inviteToken,
     participantCount,
+    jurySeesSubmissions,
+    organizerParticipates,
     tasks: parsedTasks
+  };
+}
+
+export function parseContestCreatePayload(value: unknown): ContestCreatePayload {
+  if (!isRecord(value)) throw new Error(CREATE_ERROR);
+  const {
+    title, descriptionMd, startAt, durationMinutes, taskIds,
+    jurySeesSubmissions, organizerParticipates
+  } = value;
+  if (!isNonEmptyString(title) || title.trim().length > 150 || typeof descriptionMd !== "string"
+      || !isDateString(startAt) || !isPositiveInteger(durationMinutes)
+      || durationMinutes < CONTEST_MIN_DURATION_MINUTES || durationMinutes > CONTEST_MAX_DURATION_MINUTES
+      || !Array.isArray(taskIds) || taskIds.length < CONTEST_MIN_TASKS || taskIds.length > CONTEST_MAX_TASKS
+      || taskIds.some((id) => !isPositiveInteger(id)) || new Set(taskIds).size !== taskIds.length
+      || typeof jurySeesSubmissions !== "boolean" || typeof organizerParticipates !== "boolean") {
+    throw new Error(CREATE_ERROR);
+  }
+  return {
+    title,
+    descriptionMd,
+    startAt,
+    durationMinutes,
+    taskIds: [...taskIds],
+    jurySeesSubmissions,
+    organizerParticipates
   };
 }
 
@@ -134,6 +167,69 @@ export function parseContestLeaderboard(value: unknown): ContestLeaderboardDto {
     me: value.me === null ? null : parseLeaderboardEntry(value.me),
     status: value.status
   };
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === "string";
+}
+
+function isNullableNonNegativeNumber(value: unknown): value is number | null {
+  return value === null || (typeof value === "number" && Number.isFinite(value) && value >= 0);
+}
+
+function parseContestSubmission(value: unknown): ContestSubmissionDto {
+  if (!isRecord(value)) throw new Error(SUBMISSIONS_ERROR);
+  const {
+    id, username, taskPosition, taskId, language, status, verdict,
+    executionTime, memoryUsed, createdAt, sourceCode, submittedAnswer
+  } = value;
+  if (!isNonEmptyString(id) || !isNonEmptyString(username)
+      || (taskPosition !== null && !isPositiveInteger(taskPosition))
+      || !isPositiveInteger(taskId) || !isNullableString(language) || !isNonEmptyString(status)
+      || !isNullableString(verdict) || !isNullableNonNegativeNumber(executionTime)
+      || !isNullableNonNegativeNumber(memoryUsed) || !isDateString(createdAt)
+      || !isNullableString(sourceCode) || !isNullableString(submittedAnswer)) {
+    throw new Error(SUBMISSIONS_ERROR);
+  }
+  return {
+    id,
+    username,
+    taskPosition,
+    taskId,
+    language,
+    status,
+    verdict,
+    executionTime,
+    memoryUsed,
+    createdAt,
+    sourceCode,
+    submittedAnswer
+  };
+}
+
+export function parseContestSubmissions(value: unknown): ContestSubmissionDto[] {
+  if (!Array.isArray(value)) throw new Error(SUBMISSIONS_ERROR);
+  try {
+    return value.map(parseContestSubmission);
+  } catch {
+    throw new Error(SUBMISSIONS_ERROR);
+  }
+}
+
+export function contestSubmissionTaskLabel(submission: Pick<ContestSubmissionDto, "taskPosition" | "taskId">): string {
+  return submission.taskPosition !== null ? `Задача ${submission.taskPosition}` : `Задача #${submission.taskId}`;
+}
+
+const submissionDateFormatter = new Intl.DateTimeFormat("ru-RU", {
+  day: "2-digit",
+  month: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit"
+});
+
+export function formatContestSubmissionDate(value: string): string {
+  const date = parseDate(value);
+  return date ? submissionDateFormatter.format(date) : "—";
 }
 
 export function contestStatusLabel(status: ContestStatus): string {
@@ -242,6 +338,8 @@ export function contestCreateError(input: {
   startAtLocal: string;
   durationMinutes: number;
   taskIds: number[];
+  jurySeesSubmissions?: boolean;
+  organizerParticipates?: boolean;
 }, nowMs: number = Date.now()): string | null {
   const title = input.title.trim();
   if (!title) return "Введите название контеста.";

@@ -8,5 +8,12 @@ public record CreateContestRequest(
     String descriptionMd,
     String startAt,
     Integer durationMinutes,
-    List<Long> taskIds) {
+    List<Long> taskIds,
+    Boolean jurySeesSubmissions,
+    Boolean organizerParticipates) {
+
+  public CreateContestRequest(String title, String descriptionMd, String startAt,
+      Integer durationMinutes, List<Long> taskIds) {
+    this(title, descriptionMd, startAt, durationMinutes, taskIds, null, null);
+  }
 }

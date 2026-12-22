@@ -44,6 +44,12 @@ public class User {
   @Column(name = "private_profile", nullable = false)
   private boolean privateProfile;
 
+  @Column(nullable = false)
+  private boolean banned;
+
+  @Column(name = "ban_reason", length = 500)
+  private String banReason;
+
   @Enumerated(EnumType.STRING)
   @Column(nullable = false)
   private Role role;

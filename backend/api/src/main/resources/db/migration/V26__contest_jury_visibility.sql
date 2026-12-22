@@ -1,0 +1,2 @@
+ALTER TABLE contests ADD COLUMN jury_sees_submissions BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE contests ADD COLUMN organizer_participates BOOLEAN NOT NULL DEFAULT TRUE;

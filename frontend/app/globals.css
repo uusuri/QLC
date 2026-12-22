@@ -596,3 +596,150 @@ h1,h2,h3,h4 { font-weight:500; letter-spacing:-.03em; }
   .kit-contest-leaderboard { padding:16px; }
   .kit-contests-entry { padding:16px; }
 }
+
+/* Achievements: compact static-symbol tile grid */
+.kit-achievements { min-width:0; margin:24px 0; padding:20px; border:1px solid var(--line); border-radius:2px; background:var(--surface); }
+.kit-achievements-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px 16px; margin-bottom:14px; }
+.kit-achievements-heading h2 { font-size:20px; line-height:26px; letter-spacing:-.04em; }
+.kit-achievements-count { color:var(--muted); font:400 12px/1.4 var(--font-mono); letter-spacing:.04em; font-variant-numeric:tabular-nums; }
+.kit-achievements-pending { display:grid; gap:8px; color:var(--muted); font-size:12px; line-height:1.5; }
+.kit-achievements-empty { color:var(--muted); font-size:12px; line-height:1.5; }
+.kit-achievements-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; }
+.kit-achievement-card { display:flex; flex-direction:column; align-items:flex-start; gap:6px; min-width:0; padding:12px; border:1px solid var(--line); border-radius:2px; background:var(--ink); }
+.kit-achievement-card.is-earned { border-color:var(--acid); background:color-mix(in srgb, var(--acid) 4%, var(--ink)); }
+.kit-achievement-card.is-locked .kit-achievement-icon { filter:grayscale(1); opacity:.35; }
+.kit-achievement-card.is-locked .kit-achievement-title { color:var(--muted); }
+.kit-achievement-icon { display:block; flex:0 0 auto; width:64px; height:64px; object-fit:contain; }
+.kit-achievement-title { margin:4px 0 0; font-size:13px; line-height:18px; letter-spacing:-.02em; overflow-wrap:anywhere; }
+.kit-achievement-description { flex:1; color:var(--muted); font-size:11px; line-height:16px; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; overflow-wrap:anywhere; }
+.kit-achievement-category { margin-top:2px; padding:1px 6px; border:1px solid var(--line-strong); border-radius:2px; color:var(--muted); font:400 9px/1.4 var(--font-mono); letter-spacing:.06em; text-transform:uppercase; }
+.kit-achievement-card.is-earned .kit-achievement-category { border-color:var(--acid); color:var(--paper); }
+@media (max-width:1099px) {
+  .kit-achievements-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (max-width:767px) {
+  .kit-achievements { padding:16px; }
+  .kit-achievements-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .kit-achievement-card { padding:10px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .kit-achievements, .kit-achievements * { transition:none!important; animation:none!important; }
+}
+
+/* Admin users: search, ban and manual achievements */
+.kit-admin-users-layout { display:grid; grid-template-columns:minmax(0,360px) minmax(0,1fr); gap:16px; min-width:0; padding:16px; }
+.kit-admin-users-workspace { display:grid; gap:16px; min-width:0; align-content:start; }
+.kit-admin-users-panel, .kit-admin-achievements { min-width:0; padding:16px; border:1px solid var(--line); border-radius:2px; background:var(--surface); }
+.kit-admin-users-heading, .kit-admin-achievements-heading { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:8px 12px; margin-bottom:12px; }
+.kit-admin-users-heading h2, .kit-admin-achievements-heading h2 { font-size:20px; line-height:26px; letter-spacing:-.04em; overflow-wrap:anywhere; }
+.kit-admin-users-search { display:flex; flex-wrap:wrap; gap:8px; min-width:0; }
+.kit-admin .kit-admin-users-input { flex:1 1 180px; min-width:0; min-height:40px; padding:8px 10px; border:1px solid var(--line-strong); border-radius:2px; background:var(--ink); color:var(--paper); font:400 13px/1.4 var(--font-mono); }
+.kit-admin-users-field { display:grid; gap:6px; min-width:0; color:var(--muted); font-size:12px; }
+.kit-admin .kit-admin-users-field textarea { width:100%; min-height:64px; padding:8px 10px; border:1px solid var(--line-strong); border-radius:2px; background:var(--ink); color:var(--paper); font-size:13px; resize:vertical; }
+.kit-admin-users-hint { color:var(--muted); font-size:11px; line-height:16px; }
+.kit-admin-users-status { margin-top:10px; color:var(--muted); font-size:12px; line-height:1.5; }
+.kit-admin-users-empty { color:var(--muted); font-size:12px; line-height:1.5; }
+.kit-admin-users-button { display:inline-flex; align-items:center; justify-content:center; min-height:36px; padding:6px 12px; border:1px solid var(--line-strong); border-radius:2px; background:transparent; color:var(--paper); font:500 12px/1.2 var(--font-mono); letter-spacing:.02em; transition:border-color .15s linear, background-color .15s linear, color .15s linear; }
+.kit-admin-users-button:hover:not(:disabled) { border-color:var(--acid); background:var(--surface-raised); }
+.kit-admin-users-button:focus-visible, .kit-admin-user-result:focus-visible, .kit-admin .kit-admin-users-input:focus-visible, .kit-admin .kit-admin-users-field textarea:focus-visible { outline:2px solid var(--paper); outline-offset:2px; }
+.kit-admin-users-button:disabled { opacity:.4; cursor:not-allowed; }
+.kit-admin-users-button.is-primary { border-color:var(--acid); }
+.kit-admin-users-button.is-danger { border-color:#FF8074; color:#FF8074; }
+.kit-admin-users-button.is-danger:hover:not(:disabled) { background:#FF8074; color:var(--ink); }
+.kit-admin-users-button.is-small { min-height:30px; padding:4px 8px; font-size:10px; }
+.kit-admin-users-results { display:grid; gap:6px; max-height:420px; margin:12px 0 0; padding:0; overflow:auto; overscroll-behavior:contain; list-style:none; }
+.kit-admin-user-result { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; width:100%; min-width:0; min-height:52px; padding:10px 12px; border:1px solid var(--line); border-radius:2px; background:var(--ink); color:var(--paper); text-align:left; }
+.kit-admin-user-result:hover { border-color:var(--line-strong); background:var(--surface-raised); }
+.kit-admin-user-result.is-selected { border-color:var(--acid); background:color-mix(in srgb, var(--acid) 6%, var(--ink)); }
+.kit-admin-user-result-main { display:grid; gap:2px; min-width:0; }
+.kit-admin-user-result-main strong { font-size:13px; font-weight:500; overflow-wrap:anywhere; }
+.kit-admin-user-result-main span { color:var(--muted); font:400 11px/1.4 var(--font-mono); overflow-wrap:anywhere; }
+.kit-admin-user-result-meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.kit-admin-user-role, .kit-admin-user-banned, .kit-admin-user-status { display:inline-flex; align-items:center; padding:2px 6px; border:1px solid var(--line-strong); border-radius:2px; color:var(--muted); font:400 9px/1.4 var(--font-mono); letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; }
+.kit-admin-user-banned, .kit-admin-user-status.is-banned { border-color:#FF8074; color:#FF8074; }
+.kit-admin-user-status.is-active { border-color:var(--acid); color:var(--acid); }
+.kit-admin-users-message { display:grid; gap:8px; justify-items:start; margin:10px 0 0; padding:8px 10px; border:1px solid var(--line); border-radius:2px; font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.kit-admin-users-message.is-error { border-color:#FF8074; color:#FF8074; }
+.kit-admin-users-message.is-success { border-color:var(--acid); color:var(--paper); }
+.kit-admin-users-facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px; margin:0; }
+.kit-admin-users-facts > div { min-width:0; padding:8px 10px; border:1px solid var(--line); border-radius:2px; background:var(--ink); }
+.kit-admin-users-facts dt { color:var(--muted); font:400 9px/1.4 var(--font-mono); letter-spacing:.08em; text-transform:uppercase; }
+.kit-admin-users-facts dd { margin:4px 0 0; font-size:12px; line-height:18px; overflow-wrap:anywhere; }
+.kit-admin-user-ban-reason { margin:10px 0 0; padding:8px 10px; border:1px solid #FF8074; border-radius:2px; color:var(--paper); font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.kit-admin-users-ban { display:grid; gap:10px; margin-top:12px; }
+.kit-admin-users-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; }
+.kit-admin-users-confirm { margin-top:10px; padding:10px; border:1px solid var(--line-strong); border-radius:2px; background:var(--ink); }
+.kit-admin-users-confirm p { margin:0; color:var(--paper); font-size:12px; line-height:1.5; }
+.kit-admin-achievements-count { color:var(--muted); font:400 12px/1.4 var(--font-mono); letter-spacing:.04em; font-variant-numeric:tabular-nums; }
+.kit-admin-achievements-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; min-width:0; }
+.kit-admin-achievement-card { display:flex; flex-direction:column; align-items:flex-start; gap:5px; min-width:0; padding:10px; border:1px solid var(--line); border-radius:2px; background:var(--ink); }
+.kit-admin-achievement-card.is-earned { border-color:var(--acid); }
+.kit-admin-achievement-card.is-locked .kit-admin-achievement-icon { filter:grayscale(1); opacity:.35; }
+.kit-admin-achievement-card.is-locked .kit-admin-achievement-title { color:var(--muted); }
+.kit-admin-achievement-icon { display:block; flex:0 0 auto; width:48px; height:48px; object-fit:contain; }
+.kit-admin-achievement-title { margin:2px 0 0; font-size:12px; line-height:16px; letter-spacing:-.02em; overflow-wrap:anywhere; }
+.kit-admin-achievement-description { color:var(--muted); font-size:10px; line-height:14px; overflow-wrap:anywhere; }
+.kit-admin-achievement-category { padding:1px 5px; border:1px solid var(--line-strong); border-radius:2px; color:var(--muted); font:400 8px/1.4 var(--font-mono); letter-spacing:.06em; text-transform:uppercase; overflow-wrap:anywhere; }
+.kit-admin-achievement-badges { display:flex; flex-wrap:wrap; gap:4px; margin-top:2px; }
+.kit-admin-achievement-badge { padding:1px 5px; border:1px solid var(--line-strong); border-radius:2px; color:var(--muted); font:400 8px/1.4 var(--font-mono); letter-spacing:.04em; }
+.kit-admin-achievement-badge.is-earned { border-color:var(--acid); color:var(--paper); }
+.kit-admin-achievement-badge.is-override { border-color:var(--acid); color:var(--acid); }
+.kit-admin-achievement-actions { display:flex; flex-wrap:wrap; gap:4px; margin-top:auto; padding-top:6px; }
+@media (max-width:1099px) {
+  .kit-admin-users-layout { grid-template-columns:minmax(0,1fr); }
+  .kit-admin-achievements-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (max-width:767px) {
+  .kit-admin-users-layout { gap:12px; padding:12px; }
+  .kit-admin-users-panel, .kit-admin-achievements { padding:12px; }
+  .kit-admin-users-facts { grid-template-columns:minmax(0,1fr); }
+  .kit-admin-achievements-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .kit-admin-users-results { max-height:none; overflow-x:hidden; }
+  .kit-admin-achievements-grid, .kit-admin-achievement-card, .kit-admin-achievement-actions { min-width:0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .kit-admin-users-layout, .kit-admin-users-layout *, .kit-admin-achievements, .kit-admin-achievements * { transition:none!important; animation:none!important; }
+}
+
+/* Contest jury settings, badges and submissions log */
+.kit-contest-form-checks { display:flex; flex-wrap:wrap; gap:8px 20px; padding-top:4px; }
+.kit-contest-checkbox { display:inline-flex; align-items:center; gap:8px; min-height:44px; color:var(--paper); font-size:13px; cursor:pointer; }
+.kit-contest-checkbox input { width:16px; height:16px; accent-color:#fff; }
+.kit-contest-jury { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.kit-contest-jury-chip { display:inline-flex; align-items:center; padding:3px 8px; border:1px solid var(--line-strong); border-radius:2px; color:var(--paper); font:400 10px/1.4 var(--font-mono); letter-spacing:.04em; text-transform:uppercase; }
+.kit-contest-jury-chip.is-warning { border-color:#E9D774; color:#E9D774; }
+.kit-contest-jury-chip.is-muted { border-color:var(--line); color:var(--muted); }
+.kit-contest-card-foot-info { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; min-width:0; }
+.kit-contest-card-flag { padding:1px 5px; border:1px solid var(--line-strong); border-radius:2px; font:400 9px/1.4 var(--font-mono); letter-spacing:.04em; white-space:nowrap; }
+.kit-contest-card-flag.is-warning { border-color:#E9D774; color:#E9D774; }
+.kit-contest-task-grid.is-viewer { grid-template-columns:minmax(0,1fr); }
+.kit-contest-jury-note { padding-top:12px; border-top:1px solid var(--line); color:var(--muted); font-size:13px; line-height:20px; }
+.kit-contest-submissions { min-width:0; margin:16px 0 0; padding:20px; border:1px solid var(--line); border-radius:2px; background:var(--surface); }
+.kit-contest-submissions-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; margin-bottom:12px; }
+.kit-contest-submissions-heading h2 { font-size:20px; line-height:26px; letter-spacing:-.04em; }
+.kit-contest-submissions-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.kit-contest-submissions-actions button { min-height:36px; padding:6px 12px; font-size:12px; }
+.kit-contest-submissions-scroll { min-width:0; max-width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:2px; }
+.kit-contest-submissions-table { width:100%; min-width:860px; border-collapse:collapse; font-size:12px; }
+.kit-contest-submissions-table th, .kit-contest-submissions-table td { padding:8px 10px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; }
+.kit-contest-submissions-table th { color:var(--muted); font:400 10px/1.4 var(--font-mono); letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; }
+.kit-contest-submissions-table tbody tr:last-child td { border-bottom:0; }
+.kit-contest-submissions-table tbody tr:hover { background:var(--surface-raised); }
+.kit-contest-submissions-table td { overflow-wrap:anywhere; }
+.kit-contest-submissions-user a { color:var(--paper); }
+.kit-contest-submissions-user a:hover { color:var(--acid); text-decoration:underline; }
+.kit-contest-submissions-table time { white-space:nowrap; font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
+.kit-contest-submissions-metrics { display:block; margin-top:2px; color:var(--muted); font:400 10px/1.4 var(--font-mono); white-space:nowrap; }
+.kit-contest-submissions-missing { color:var(--muted); }
+.kit-contest-submission-details { min-width:0; }
+.kit-contest-submission-details + .kit-contest-submission-details { margin-top:4px; }
+.kit-contest-submission-details summary { display:inline-flex; align-items:center; min-height:28px; color:var(--acid); font:400 11px/1.4 var(--font-mono); letter-spacing:.04em; cursor:pointer; }
+.kit-contest-submission-details summary:hover { color:var(--paper); }
+.kit-contest-submission-code { max-width:420px; max-height:260px; margin:6px 0 0; padding:10px; overflow:auto; border:1px solid var(--line); border-radius:2px; background:var(--ink); color:var(--paper); font:400 11px/1.6 var(--font-mono); white-space:pre; tab-size:2; }
+.kit-contest-submissions-empty, .kit-contest-submissions-pending p { color:var(--muted); font-size:12px; line-height:1.5; }
+.kit-contest-submissions-pending { display:grid; gap:8px; justify-items:start; }
+@media (max-width:767px) {
+  .kit-contest-submissions { padding:16px; }
+  .kit-contest-submissions-table th, .kit-contest-submissions-table td { padding:8px; }
+  .kit-contest-submission-code { max-width:260px; }
+}

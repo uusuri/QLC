@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { Achievements } from "@/components/AchievementsGrid";
 import { ActivityCalendar } from "@/components/ActivityCalendar";
 import { useAuth } from "@/components/AuthProvider";
 import { FriendshipActions } from "@/components/FriendshipActions";
@@ -94,6 +95,7 @@ function PublicProfileContent({ username }: { username: string }) {
             <Panel className="my-4"><PanelBody className="!p-4">{activity ? <ActivityCalendar activity={activity} own={profile.relationship === "SELF"} /> : <p className="text-xs text-muted" role="status">Загрузка…</p>}</PanelBody></Panel>
             <Panel className="my-4"><PanelBody className="!p-4"><h2 className="mb-2 text-base">Друзья{friends ? ` · ${friends.length}` : ""}</h2>{friends ? friends.length ? friends.map(person => <SocialUser key={person.id} user={person} />) : <p className="text-xs text-muted">Пока пусто.</p> : <p className="text-xs text-muted" role="status">Загрузка…</p>}</PanelBody></Panel>
           </>}
+        <Achievements key={`achievements:${profile.username}`} username={profile.username} />
       </>}
     <Link className="qlc-text-link my-8 inline-block text-sm" href="/">К курсам →</Link>
   </main><SiteFooter /></div>;

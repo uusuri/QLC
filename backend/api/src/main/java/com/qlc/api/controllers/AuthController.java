@@ -24,6 +24,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -43,19 +44,22 @@ public class AuthController {
   private final JWTCore jwtCore;
   private final TelegramAuthService telegramAuthService;
   private final AccountEmailService accountEmailService;
+  private final JdbcTemplate jdbc;
 
   public AuthController(UserRepository userRepository,
       PasswordEncoder passwordEncoder,
       AuthenticationManager authenticationManager,
       JWTCore jwtCore,
       TelegramAuthService telegramAuthService,
-      AccountEmailService accountEmailService) {
+      AccountEmailService accountEmailService,
+      JdbcTemplate jdbc) {
     this.userRepository = userRepository;
     this.passwordEncoder = passwordEncoder;
     this.authenticationManager = authenticationManager;
     this.jwtCore = jwtCore;
     this.telegramAuthService = telegramAuthService;
     this.accountEmailService = accountEmailService;
+    this.jdbc = jdbc;
   }
 
   @PostMapping("/register")
@@ -103,6 +107,7 @@ public class AuthController {
     UserDetailsImpl principal = (UserDetailsImpl) auth.getPrincipal();
     User user = userRepository.findByUsername(principal.getUsername())
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+    requireNotBanned(user.getId());
 
     AuthResponse response = new AuthResponse(
         jwt,
@@ -114,6 +119,7 @@ public class AuthController {
   @PostMapping("/telegram")
   public ResponseEntity<AuthResponse> loginWithTelegram(@Valid @RequestBody TelegramAuthRequest request) {
     User user = telegramAuthService.authenticate(request);
+    requireNotBanned(user.getId());
     return ResponseEntity.ok(new AuthResponse(
         generateTokenForUser(user),
         userInfo(user)));
@@ -167,6 +173,13 @@ public class AuthController {
     UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(details, null,
         details.getAuthorities());
     return jwtCore.generateToken(auth);
+  }
+
+  private void requireNotBanned(Long userId) {
+    Boolean banned = jdbc.queryForObject("SELECT banned FROM users WHERE id = ?", Boolean.class, userId);
+    if (Boolean.TRUE.equals(banned)) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Аккаунт заблокирован");
+    }
   }
 
 }

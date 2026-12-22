@@ -66,6 +66,8 @@ export default function NewContestPage() {
   const [descriptionMd, setDescriptionMd] = useState("");
   const [startAtLocal, setStartAtLocal] = useState(() => defaultContestStartValue());
   const [durationInput, setDurationInput] = useState(String(CONTEST_DEFAULT_DURATION_MINUTES));
+  const [organizerParticipates, setOrganizerParticipates] = useState(true);
+  const [jurySeesSubmissions, setJurySeesSubmissions] = useState(false);
   const [selectedTasks, setSelectedTasks] = useState<SelectedTask[]>([]);
   const [selectionError, setSelectionError] = useState("");
   const [formError, setFormError] = useState("");
@@ -250,7 +252,9 @@ export default function NewContestPage() {
         descriptionMd,
         startAt,
         durationMinutes,
-        taskIds: selectedTasks.map((task) => task.id)
+        taskIds: selectedTasks.map((task) => task.id),
+        organizerParticipates,
+        jurySeesSubmissions
       });
       router.replace(`/contests/${contest.id}`);
     } catch (failure) {
@@ -287,6 +291,18 @@ export default function NewContestPage() {
             <input className="kit-input" type="number" min={CONTEST_MIN_DURATION_MINUTES}
               max={CONTEST_MAX_DURATION_MINUTES} step={1} value={durationInput} required
               onChange={(event) => setDurationInput(event.target.value)} />
+          </label>
+        </div>
+        <div className="kit-contest-form-checks" role="group" aria-label="Настройки жюри">
+          <label className="kit-contest-checkbox">
+            <input type="checkbox" checked={organizerParticipates}
+              onChange={(event) => setOrganizerParticipates(event.target.checked)} />
+            <span>Я участвую</span>
+          </label>
+          <label className="kit-contest-checkbox">
+            <input type="checkbox" checked={jurySeesSubmissions}
+              onChange={(event) => setJurySeesSubmissions(event.target.checked)} />
+            <span>Жюри видит все посылки</span>
           </label>
         </div>
       </section>

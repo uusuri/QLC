@@ -588,6 +588,8 @@ export interface ContestDto {
   isCreator: boolean;
   inviteToken: string | null;
   participantCount: number;
+  jurySeesSubmissions: boolean;
+  organizerParticipates: boolean;
   tasks: ContestTaskDto[];
 }
 
@@ -612,4 +614,88 @@ export interface ContestCreatePayload {
   startAt: string;
   durationMinutes: number;
   taskIds: number[];
+  jurySeesSubmissions: boolean;
+  organizerParticipates: boolean;
+}
+
+// Посылка участника для жюри: доступна только создателю при jurySeesSubmissions.
+export interface ContestSubmissionDto {
+  id: string;
+  username: string;
+  taskPosition: number | null;
+  taskId: number;
+  language: string | null;
+  status: BackendSubmissionStatus;
+  verdict: BackendVerdict | null;
+  executionTime: number | null;
+  memoryUsed: number | null;
+  createdAt: string;
+  sourceCode: string | null;
+  submittedAnswer: string | null;
+}
+
+// Одно достижение профиля. Icon — безопасное имя файла Achievement-XX.
+export interface AchievementDto {
+  code: string;
+  title: string;
+  description: string;
+  category: string;
+  icon: string;
+  earned: boolean;
+}
+
+// Сводка достижений: сколько получено из общего числа и полный список.
+export interface AchievementsDto {
+  earned: number;
+  total: number;
+  items: AchievementDto[];
+}
+
+// --- Админский раздел пользователей ---
+
+// Результат поиска пользователя для администратора.
+export interface AdminUserSearchDto {
+  id: number;
+  username: string;
+  email: string;
+  role: string;
+  banned: boolean;
+  banReason: string | null;
+}
+
+// Ручная корректировка достижения администратором.
+export type AdminAchievementOverride = "granted" | "revoked";
+
+// Достижение выбранного пользователя вместе с ручной корректировкой.
+export interface AdminAchievementDto {
+  code: string;
+  title: string;
+  description: string;
+  category: string;
+  icon: string;
+  earned: boolean;
+  override: AdminAchievementOverride | null;
+}
+
+// Полный список достижений выбранного пользователя (30 карточек).
+export interface AdminUserAchievementsDto {
+  userId: number;
+  username: string;
+  items: AdminAchievementDto[];
+}
+
+// Payload бана/разбана пользователя.
+export interface BanUserPayload {
+  banned: boolean;
+  reason?: string;
+}
+
+// Ответ backend после изменения статуса бана.
+export interface AdminBanResultDto {
+  id: number;
+  username: string;
+  email: string;
+  role: string;
+  banned: boolean;
+  banReason: string | null;
 }

@@ -253,7 +253,8 @@ authenticated-пользователя с его `username`, `rating`, `solvedTa
 `UNIQUE(user_id, task_id)`) и переносит существующие награды из
 `user_task_experience` как `xp * 10`, после чего удаляет старую таблицу. Ранее
 применённая V17 не изменяется. Миграции по-прежнему применяет API перед запуском
-worker. Система достижений в этой версии не реализована.
+worker. Достижения профиля вычисляются на лету из существующих данных и не требуют
+новых таблиц (см. раздел «Достижения профиля»).
 
 ## Приватные ICPC-контесты
 
@@ -296,6 +297,23 @@ Backend поддерживает приватные соревнования п�
   каждую `FINISHED`-отправку с `verdict <> 'AC'` до неё. Сортировка:
   `solved desc`, `penaltyMinutes asc`, `username asc`, `rank` начинается с 1. Ответ:
   `{"entries":[{"rank":1,"username":"...","solved":2,"penaltyMinutes":35}],"me":entry|null,"status":"..."}`.
+
+Жюри и прозрачность участия:
+
+- `jurySeesSubmissions` (по умолчанию `false`) и `organizerParticipates` (по умолчанию
+  `true`) задаются в `POST /api/contests` и возвращаются в `ContestDto` (список,
+  карточка, join). V26 добавляет одноимённые колонки в `contests`.
+- Создатель всегда может смотреть контест, задачи и лидерборд как жюри, даже если
+  не участвует. Если `organizerParticipates=false`, создатель не добавляется в
+  `contest_participants`: его нет в лидерборде, он не может отправлять решения,
+  ответы и пробные запуски (403). При `true` он обычный участник, как раньше.
+- `GET /api/contests/{id}/submissions` доступен только создателю и только при
+  `jurySeesSubmissions=true` (иначе 403), ответ `no-store`/`Vary: Authorization`.
+  Возвращает до 500 посылок контеста по убыванию `created_at, id`:
+  `id, username, taskPosition, taskId, language, status, verdict, executionTime,
+  memoryUsed, createdAt, sourceCode, submittedAnswer`; без приватных тестов,
+  правильных ответов и email. `taskPosition` вычисляется по `contest_tasks`
+  (при отсутствии задачи/позиции — `null`).
 
 Контестные попытки сохраняются в `submissions` и судятся worker-ом как обычные, но
 благодаря `counts_for_progress=false` `RatingService.awardAccepted` не начисляет
@@ -424,3 +442,81 @@ V19 сохраняет существующие дружбы и добавляе
 `app.profiles.activity.storage-zone` явно (например, `Europe/Moscow` или `UTC`).
 Автоматически восстановить часовой пояс смешанных исторических записей невозможно;
 миграция их даты не меняет.
+
+## Достижения профиля
+
+Каталог из 30 достижений (`Achievement-01`..`Achievement-30`) задан в коде
+(`AchievementDefinition`) по `frontend/QLC-Design-Kit/achievement-catalog.json`.
+Прогресс вычисляется на лету из `submissions`, `tasks`, `lessons`, `modules` и
+`courses`; записи в таблицы `achievements`/`user_achievements` не пишутся.
+Ручные корректировки администратора хранятся в `user_achievement_overrides`
+(миграция V25) и применяются поверх автоматического расчёта: `override` имеет
+приоритет над критерием, публичный `AchievementDTO` поля `override` не содержит.
+
+- `GET /api/users/me/achievements` — только authenticated, достижения текущего
+  пользователя; query-параметры вроде `userId` игнорируются.
+- `GET /api/users/profiles/{username}/achievements` — достижения публичного
+  профиля. Для закрытого профиля доступ только владельцу, остальным `403`;
+  несуществующий пользователь — `404`.
+- Оба endpoint возвращают `Cache-Control: no-store` и `Vary: Authorization`,
+  а также не раскрывают email, логин, пароль, код или ответы. Ответ:
+  `{"earned": number, "total": 30, "items":[{"code":"Achievement-01","title":"...",
+  "description":"...","category":"...","icon":"Achievement-01","earned":true|false}, ...]}`
+  в порядке 01..30.
+
+Правила расчёта (приближённые к описаниям каталога, без XP):
+
+- `solved` — уникальные `task_id` с `FINISHED`, `verdict='AC'` и
+  `counts_for_progress=true` (та же логика, что у прогресса и рейтинга).
+- `distinctLessons` — различные уроки решённых задач; пороги 1/5/10/25/50.
+- `correctedTasks` — задачи, у которых была `FINISHED` non-AC отправка с
+  `counts_for_progress=true` строго раньше первой AC-отправки этой задачи;
+  пороги 1/5.
+- `lessonsCompleted`/`modulesCompleted`/`coursesCompleted` — опубликованные курсы
+  и уроки, содержащие хотя бы одну задачу, где все задачи группы решены.
+- `streak` — максимальная серия подряд идущих календарных дней (Europe/Moscow)
+  с любыми отправками пользователя, включая неуспешные; пороги 3/7/14/30.
+- «Устойчивый ритм» — в любое окно из 7 календарных дней (включительно) попадает
+  первая AC-дата не менее 10 разных задач.
+- «Пятьдесят/сто решений» — пороги 50/100 решённых задач.
+
+## Администрирование пользователей и достижений
+
+Все маршруты `/api/admin/**` требуют `ROLE_ADMIN` (аноним — `401`, обычный
+пользователь — `403`), ответы не кэшируются (`Cache-Control: no-store`,
+`Vary: Authorization`) и не содержат паролей, токенов и кода решений.
+
+- `GET /api/admin/users/search?q=...` — поиск по логину или email без учёта
+  регистра (минимум 2 символа, `LIKE` с экранированием `%`/`_`, до 20 записей,
+  порядок по логину). Ответ:
+  `[{"id":1,"username":"...","email":"...","role":"ROLE_USER","banned":false,"banReason":null}]`.
+- `GET /api/admin/users/{id}/achievements` — 30 достижений пользователя:
+  `{"userId":1,"username":"...","items":[{"code":"Achievement-01","title":"...",
+  "description":"...","category":"...","icon":"Achievement-01","earned":true,
+  "override":null|"granted"|"revoked"}, ...]}`. `earned` — эффективный статус с
+  учётом ручной корректировки.
+- `PUT /api/admin/users/{id}/achievements/{code}` с телом `{"granted":true|false|null}`:
+  `true` — выдать вручную, `false` — забрать вручную даже при выполненном
+  критерии, `null` — удалить корректировку и вернуться к автоматическому
+  расчёту. Возвращает тот же `AdminUserAchievementsDto`. Неизвестный код
+  достижения или пользователь — `404`, неверное тело — `400`. `override` не
+  отдаётся в публичных `GET /api/users/me/achievements` и
+  `GET /api/users/profiles/{username}/achievements`; там `earned` уже
+  эффективный.
+- `PUT /api/admin/users/{id}/ban` с телом `{"banned":bool,"reason":"..."|null}`:
+  блокирует или разблокирует аккаунт и возвращает
+  `{"id":1,"username":"...","email":"...","role":"...","banned":true,"banReason":"..."}`.
+  Причина обрезается по краям, пустая становится `null`, максимум 500 символов.
+  Забанить самого себя нельзя (`400`). Бан инкрементирует `users.auth_version`,
+  поэтому все ранее выданные JWT перестают аутентифицироваться (`401`), даже
+  после последующего разбана. Разбан ставит `banned=false` и очищает
+  `ban_reason` (`null`). Забаненному аккаунту вход по паролю
+  (`POST /api/auth/login`) и через Telegram (`POST /api/auth/telegram`)
+  возвращает `403` с сообщением «Аккаунт заблокирован», новый токен не выдаётся;
+  `TokenFilter` не аутентифицирует забаненного пользователя по старому токену.
+
+Миграция V25 добавляет `users.banned BOOLEAN NOT NULL DEFAULT FALSE`,
+`users.ban_reason VARCHAR(500)` и таблицу `user_achievement_overrides`
+(`user_id` с FK на `users` и `ON DELETE CASCADE`, `achievement_code`,
+`granted BOOLEAN`, `updated_at`, первичный ключ `(user_id, achievement_code)`).
+Существующие аккаунты остаются незабаненными.

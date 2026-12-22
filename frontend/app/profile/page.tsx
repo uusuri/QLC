@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 
 import { CourseArtwork, KitIcon } from "@/components/DesignKit";
+import { Achievements } from "@/components/AchievementsGrid";
 import { useAuth } from "@/components/AuthProvider";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ContinueLearningCard } from "@/components/ContinueLearning";
@@ -241,6 +242,7 @@ export default function ProfilePage() {
     </section>
     {nextLesson && <ContinueLearningCard nextLesson={nextLesson} />}
     <Leaderboard key={`leaderboard:${user.id}`} />
+    <Achievements key={`achievements:${user.id}`} />
     <section className="py-10" id="profile-courses"><div className="kit-program-heading"><h2>Мои курсы</h2><Link className="qlc-text-link text-muted" href="/">Найти новый курс ↗</Link></div>
     {!courseList.length ? <Alert title="Здесь начнётся ваше обучение" tone="neutral"><p>Выберите первый курс. Здесь появятся уроки и прогресс по задачам.</p><ButtonLink className="mt-5" href="/">Выбрать курс →</ButtonLink></Alert> : <div className="kit-profile-courses">{courseList.map(course => {
       const courseNext = getNextLearningLesson([course]);

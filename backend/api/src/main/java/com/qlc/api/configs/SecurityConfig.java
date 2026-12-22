@@ -77,8 +77,9 @@ public class SecurityConfig {
         .authorizeHttpRequests((authorize) -> authorize
             .requestMatchers("/api/auth/**").permitAll()
             .requestMatchers("/api/users/me/rating").authenticated()
-            .requestMatchers("/api/users/search", "/api/users/me/privacy", "/api/users/me/profile-art", "/api/users/me/profile-art-text", "/api/users/me/activity", "/api/friends", "/api/friends/**").authenticated()
+            .requestMatchers("/api/users/search", "/api/users/me/privacy", "/api/users/me/profile-art", "/api/users/me/profile-art-text", "/api/users/me/activity", "/api/users/me/achievements", "/api/friends", "/api/friends/**").authenticated()
             .requestMatchers("/api/contests/**").authenticated()
+            .requestMatchers("/api/admin/**").hasRole("ADMIN")
             .requestMatchers("/api/tasks/**", "/task/**").hasAnyRole("USER", "ADMIN")
             .requestMatchers("/api/submissions/**", "/submission/**").hasAnyRole("USER", "ADMIN")
             .requestMatchers("/api/runs/**").hasAnyRole("USER", "ADMIN")

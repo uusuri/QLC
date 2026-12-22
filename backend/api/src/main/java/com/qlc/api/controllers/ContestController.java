@@ -2,6 +2,7 @@ package com.qlc.api.controllers;
 
 import com.qlc.api.models.dtos.ContestDto;
 import com.qlc.api.models.dtos.ContestLeaderboard;
+import com.qlc.api.models.dtos.ContestSubmissionItem;
 import com.qlc.api.models.dtos.LearnerTaskDTO;
 import com.qlc.api.models.requests.AnswerRequest;
 import com.qlc.api.models.requests.CodeRunRequest;
@@ -94,6 +95,12 @@ public class ContestController {
   public ResponseEntity<ContestLeaderboard> leaderboard(@PathVariable Long id,
       @AuthenticationPrincipal UserDetailsImpl principal) {
     return response(HttpStatus.OK, contests.leaderboard(id, principal.getId()));
+  }
+
+  @GetMapping("/{id}/submissions")
+  public ResponseEntity<List<ContestSubmissionItem>> submissions(@PathVariable Long id,
+      @AuthenticationPrincipal UserDetailsImpl principal) {
+    return response(HttpStatus.OK, contests.submissions(id, principal.getId()));
   }
 
   private <T> ResponseEntity<T> response(HttpStatus status, T body) {

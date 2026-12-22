@@ -13,7 +13,7 @@ import type { AuthUserDto } from "@/types";
 export const ACCOUNT_MENU_ID = "auth-account-menu";
 
 export type AccountMenuEntry = {
-  key: "profile" | "admin" | "logout";
+  key: "profile" | "admin" | "admin-users" | "logout";
   label: string;
   href?: string;
 };
@@ -30,6 +30,7 @@ export function accountMenuItems(user: AuthUserDto | null): AccountMenuEntry[] {
 
   if (isAdmin(user)) {
     items.push({ key: "admin", label: "Управление контентом", href: "/admin/content" });
+    items.push({ key: "admin-users", label: "Пользователи", href: "/admin/users" });
   }
 
   items.push({ key: "logout", label: "Выйти" });

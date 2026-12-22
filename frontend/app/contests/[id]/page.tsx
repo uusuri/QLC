@@ -6,7 +6,9 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
+import { ContestJuryBadges } from "@/components/ContestJury";
 import { ContestLeaderboard } from "@/components/ContestLeaderboard";
+import { ContestSubmissions } from "@/components/ContestSubmissions";
 import { InstantAnswerWorkspace } from "@/components/InstantAnswerWorkspace";
 import { PageState } from "@/components/PageState";
 import { SafeMarkdown } from "@/components/SafeMarkdown";
@@ -172,6 +174,8 @@ export default function ContestPage() {
 
   const activeTask = activePosition !== null ? taskByPosition[activePosition] ?? null : null;
   const activeOutline = activePosition !== null ? tasks.find((task) => task.position === activePosition) ?? null : null;
+  const juryNotParticipating = contest.isCreator && !contest.organizerParticipates;
+  const canSolve = !juryNotParticipating;
   const inviteUrl = contest.isCreator && contest.inviteToken
     ? contestJoinUrl(origin || (typeof window !== "undefined" ? window.location.origin : ""), contest.inviteToken)
     : null;
@@ -198,7 +202,9 @@ export default function ContestPage() {
           <h1>{contest.title}</h1>
           <StatusBadge tone={statusTone(liveStatus)}>{contestStatusLabel(liveStatus)}</StatusBadge>
         </div>
-        <p className="kit-contest-hint">Автор: @{contest.createdByUsername}</p>
+        <p className="kit-contest-hint">Жюри: @{contest.createdByUsername}</p>
+        <ContestJuryBadges organizerParticipates={contest.organizerParticipates}
+          jurySeesSubmissions={contest.jurySeesSubmissions} />
         <dl className="kit-contest-meta">
           <div><dt>Старт</dt><dd>{formatContestDateTime(contest.startAt)}</dd></div>
           <div><dt>Окончание</dt><dd>{formatContestDateTime(contest.endAt)}</dd></div>
@@ -267,7 +273,7 @@ export default function ContestPage() {
                 <h3>Задача {activeOutline.position}</h3>
                 <span className="kit-contest-hint">{activeOutline.lessonName} · {contestTaskTypeLabel(activeOutline.taskType)}</span>
               </header>
-              <div className="kit-contest-task-grid">
+              <div className={`kit-contest-task-grid ${canSolve ? "" : "is-viewer"}`}>
                 <section className="kit-task-statement" aria-label="Условие задачи">
                   <header className="flex items-center justify-between gap-4 border-b border-line p-5">
                     <h4 className="text-xl">Условие задачи</h4>
@@ -277,9 +283,12 @@ export default function ContestPage() {
                   </header>
                   <div className="grid gap-6 p-5">
                     <SafeMarkdown markdown={activeTask.statementMd || "Условие задачи пока пусто."} />
+                    {juryNotParticipating && <p className="kit-contest-jury-note" role="note">
+                      Жюри не участвует — отправка решений недоступна.
+                    </p>}
                   </div>
                 </section>
-                <div className="min-w-0">
+                {canSolve && <div className="min-w-0">
                   {activeTask.taskType === "CODE"
                     ? <CodeLessonWorkspace
                       key={`${contest.id}:${activePosition}:${activeTask.id}:${activeTask.testSetVersion ?? 1}`}
@@ -296,7 +305,7 @@ export default function ContestPage() {
                       contestPosition={activePosition ?? activeOutline.position}
                       onAccepted={refreshLeaderboard}
                     />}
-                </div>
+                </div>}
               </div>
             </>}
             {!taskLoading && !taskError && !activeTask && tasks.length > 0
@@ -304,6 +313,9 @@ export default function ContestPage() {
           </div>
         </>}
     </section>}
+
+    {started && contest.isCreator && contest.jurySeesSubmissions
+      && <ContestSubmissions key={`submissions:${contest.id}`} contestId={contest.id} refreshKey={leaderboardRefresh} />}
 
     {started && <ContestLeaderboard key={contest.id} contestId={contest.id} refreshKey={leaderboardRefresh} />}
   </main><SiteFooter /></div>;

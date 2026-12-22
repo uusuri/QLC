@@ -3,6 +3,7 @@ package com.qlc.api.services;
 import com.qlc.api.exceptions.ResourceNotFoundException;
 import com.qlc.api.models.dtos.ContestDto;
 import com.qlc.api.models.dtos.ContestLeaderboard;
+import com.qlc.api.models.dtos.ContestSubmissionItem;
 import com.qlc.api.models.dtos.ContestTaskSummary;
 import com.qlc.api.models.dtos.LearnerTaskDTO;
 import com.qlc.api.models.requests.AnswerRequest;
@@ -43,7 +44,8 @@ public class ContestService {
 
   private static final String CONTEST_SELECT = """
       SELECT c.id, c.title, c.description_md, c.invite_token, c.created_by,
-             c.start_at, c.duration_minutes, c.created_at, u.username AS creator_username
+             c.start_at, c.duration_minutes, c.jury_sees_submissions, c.organizer_participates,
+             c.created_at, u.username AS creator_username
       FROM contests c
       JOIN users u ON u.id = c.created_by
       """;
@@ -56,6 +58,8 @@ public class ContestService {
       rs.getLong("created_by"),
       rs.getObject("start_at", LocalDateTime.class),
       rs.getInt("duration_minutes"),
+      rs.getBoolean("jury_sees_submissions"),
+      rs.getBoolean("organizer_participates"),
       rs.getObject("created_at", LocalDateTime.class),
       rs.getString("creator_username"));
 
@@ -134,21 +138,27 @@ public class ContestService {
       }
     }
 
+    boolean jurySeesSubmissions = Boolean.TRUE.equals(request.jurySeesSubmissions());
+    boolean organizerParticipates = request.organizerParticipates() == null
+        || request.organizerParticipates();
     LocalDateTime startAtLocal = LocalDateTime.ofInstant(startInstant, zone());
     String inviteToken = generateInviteToken();
     jdbc.update("""
         INSERT INTO contests (title, description_md, invite_token, created_by, start_at,
-                              duration_minutes, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-        """, title, descriptionMd, inviteToken, userId, startAtLocal, durationMinutes, LocalDateTime.now());
+                              duration_minutes, jury_sees_submissions, organizer_participates, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """, title, descriptionMd, inviteToken, userId, startAtLocal, durationMinutes,
+        jurySeesSubmissions, organizerParticipates, LocalDateTime.now());
     Long contestId = jdbc.queryForObject(
         "SELECT id FROM contests WHERE invite_token = ?", Long.class, inviteToken);
     for (int index = 0; index < taskIds.size(); index++) {
       jdbc.update("INSERT INTO contest_tasks (contest_id, task_id, position) VALUES (?, ?, ?)",
           contestId, taskIds.get(index), (short) (index + 1));
     }
-    jdbc.update("INSERT INTO contest_participants (contest_id, user_id, joined_at) VALUES (?, ?, ?)",
-        contestId, userId, LocalDateTime.now());
+    if (organizerParticipates) {
+      jdbc.update("INSERT INTO contest_participants (contest_id, user_id, joined_at) VALUES (?, ?, ?)",
+          contestId, userId, LocalDateTime.now());
+    }
     return toDto(requireContest(contestId), userId);
   }
 
@@ -222,7 +232,7 @@ public class ContestService {
   public SubmissionCreatedResponse submitCode(long contestId, int position, SubmissionRequest request,
       String idempotencyKey, Long userId) {
     ContestRow row = requireContest(contestId);
-    requireParticipant(row, userId);
+    requireActualParticipant(row, userId);
     Long taskId = requireTaskId(row.id(), position);
     requireStarted(row);
     return submissions.createContestSubmission(taskId, request, idempotencyKey, userId, row.id());
@@ -230,7 +240,7 @@ public class ContestService {
 
   public SubmissionResponse submitAnswer(long contestId, int position, AnswerRequest request, Long userId) {
     ContestRow row = requireContest(contestId);
-    requireParticipant(row, userId);
+    requireActualParticipant(row, userId);
     Long taskId = requireTaskId(row.id(), position);
     requireStarted(row);
     return answers.submitContest(taskId, request, userId, row.id());
@@ -238,10 +248,48 @@ public class ContestService {
 
   public CodeRunResult run(long contestId, int position, CodeRunRequest request, Long userId) {
     ContestRow row = requireContest(contestId);
-    requireParticipant(row, userId);
+    requireActualParticipant(row, userId);
     Long taskId = requireTaskId(row.id(), position);
     requireStarted(row);
     return runs.createForContest(taskId, userId, request);
+  }
+
+  @Transactional(readOnly = true)
+  public List<ContestSubmissionItem> submissions(long contestId, Long userId) {
+    ContestRow row = requireContest(contestId);
+    if (userId == null || userId.longValue() != row.createdBy()) {
+      throw new AccessDeniedException("Contest jury access denied");
+    }
+    if (!row.jurySeesSubmissions()) {
+      throw new AccessDeniedException("Contest jury cannot see submissions");
+    }
+    return jdbc.query("""
+        SELECT s.id, u.username, s.task_id, s.language, s.status, s.verdict,
+               s.execution_time, s.memory_used, s.created_at, s.source_code, s.submitted_answer,
+               CASE WHEN t.id IS NULL THEN NULL ELSE ct.position END AS task_position
+        FROM submissions s
+        LEFT JOIN users u ON u.id = s.user_id
+        LEFT JOIN contest_tasks ct ON ct.contest_id = s.contest_id AND ct.task_id = s.task_id
+        LEFT JOIN tasks t ON t.id = s.task_id
+        WHERE s.contest_id = ?
+        ORDER BY s.created_at DESC, s.id DESC
+        LIMIT 500
+        """, (rs, number) -> {
+      Number position = (Number) rs.getObject("task_position");
+      return new ContestSubmissionItem(
+          rs.getObject("id", java.util.UUID.class),
+          rs.getString("username"),
+          position == null ? null : position.intValue(),
+          rs.getLong("task_id"),
+          rs.getString("language"),
+          rs.getString("status"),
+          rs.getString("verdict"),
+          rs.getObject("execution_time", Long.class),
+          rs.getObject("memory_used", Long.class),
+          rs.getObject("created_at", LocalDateTime.class),
+          rs.getString("source_code"),
+          rs.getString("submitted_answer"));
+    }, contestId);
   }
 
   @Transactional(readOnly = true)
@@ -282,7 +330,9 @@ public class ContestService {
         isCreator,
         isCreator ? row.inviteToken() : null,
         participantCount == null ? 0 : participantCount,
-        contestTasks(row.id()));
+        contestTasks(row.id()),
+        row.jurySeesSubmissions(),
+        row.organizerParticipates());
   }
 
   private List<ContestTaskSummary> contestTasks(long contestId) {
@@ -316,11 +366,18 @@ public class ContestService {
     if (userId.longValue() == row.createdBy()) {
       return;
     }
+    requireActualParticipant(row, userId);
+  }
+
+  private void requireActualParticipant(ContestRow row, Long userId) {
+    if (userId == null) {
+      throw new AccessDeniedException("Contest participation required");
+    }
     Integer count = jdbc.queryForObject(
         "SELECT COUNT(*) FROM contest_participants WHERE contest_id = ? AND user_id = ?",
         Integer.class, row.id(), userId);
     if (count == null || count == 0) {
-      throw new AccessDeniedException("Contest access denied");
+      throw new AccessDeniedException("Contest participation required");
     }
   }
 
@@ -393,6 +450,8 @@ public class ContestService {
       long createdBy,
       LocalDateTime startAt,
       int durationMinutes,
+      boolean jurySeesSubmissions,
+      boolean organizerParticipates,
       LocalDateTime createdAt,
       String creatorUsername) {
   }

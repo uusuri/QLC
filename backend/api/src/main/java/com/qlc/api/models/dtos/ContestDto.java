@@ -14,5 +14,7 @@ public record ContestDto(
     boolean isCreator,
     String inviteToken,
     long participantCount,
-    List<ContestTaskSummary> tasks) {
+    List<ContestTaskSummary> tasks,
+    boolean jurySeesSubmissions,
+    boolean organizerParticipates) {
 }

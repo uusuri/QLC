@@ -8,6 +8,7 @@ const moduleItem = {id:201,courseId:2,name:'Коллекции',description:'Н�
 const lesson = {id:301,moduleId:201,name:'HashMap: поиск по ключу',description:'Сохраняйте пары ключ — значение и быстро находите нужные данные.',position:1,published:true,contentMd:'# HashMap: поиск по ключу\n\nКоллекция связывает ключ со значением. Найти данные можно по ключу, без последовательного просмотра всех элементов.\n\n## Частоты значений\n\nИспользуйте merge, чтобы увеличивать счётчик при каждом повторении.\n\n```java\nMap<String, Integer> counts = new HashMap<>();\nfor (String item : items) {\n  counts.merge(item, 1, Integer::sum);\n}\nreturn counts;\n```\n\n- Ключи уникальны.\n- Значения могут повторяться.\n\n## Когда применять\n\nHashMap подходит для подсчёта частот и поиска по идентификатору.'};
 const task = {id:401,lessonId:301,taskType:'CODE',difficulty:1,statementMd:'# Частоты значений\n\nДан массив строк. Для каждой строки подсчитайте число появлений.\n\n## Пример\n\n```text\njava cpp java\njava: 2\ncpp: 1\n```',language:'JAVA21',starterCode:'public class Main {\n  public static void main(String[] args) {\n    // Ваше решение\n  }\n}',templateCode:null,timeLimitMs:1000,memoryLimitKb:262144,outputLimitKb:64,testSetVersion:1,options:null};
 const progress = [{...course,solvedTasks:3,totalTasks:7,progressPercent:43,modules:[{...moduleItem,lessons:[{...lesson,solvedTasks:1,totalTasks:3,progressPercent:33},{...lesson,id:302,name:'Обход коллекций',position:2,solvedTasks:2,totalTasks:4,progressPercent:50}]}]}];
+const achievements = {earned:15,total:30,items:Array.from({length:30},(_,i)=>{const n=String(i+1).padStart(2,'0');return {code:`ACH-${n}`,title:`Достижение ${n}`,description:`Описание достижения ${n}.`,category:i%2===0?'Прогресс':'Задачи',icon:`Achievement-${n}`,earned:i<15};})};
 const errors = [];
 const report = [];
 async function fixture(context, role='ROLE_USER') {
@@ -18,6 +19,7 @@ async function fixture(context, role='ROLE_USER') {
     if(path==='/api/auth/me') body={id:999,username:'design_tester',email:'visual-test@example.invalid',role};
     else if(path==='/api/users/me/learning-courses') body=progress;
     else if(path==='/api/users/me/rating') body={rating:120,rank:3,totalUsers:42};
+    else if(path==='/api/users/me/achievements'||/^\/api\/users\/profiles\/[^/]+\/achievements$/.test(path)) body=achievements;
     else if(path==='/api/leaderboard') body={entries:[{rank:1,username:'alice',rating:300,solvedTasks:20},{rank:2,username:'bob',rating:200,solvedTasks:10}],me:{rank:7,username:'design_tester',rating:120,solvedTasks:6}};
     else if(path==='/api/cart') body={courseIds:[1]};
     else if(path==='/api/catalog/courses') body=[{...course,lessonsCount:1}];

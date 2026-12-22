@@ -1,4 +1,5 @@
 import type {
+  AdminBanResultDto,
   AdminCourseCreatePayload,
   AdminCourseDto,
   AdminLessonCreatePayload,
@@ -7,6 +8,10 @@ import type {
   AdminModuleDto,
   AdminTaskCreatePayload,
   AdminTaskDto,
+  AdminUserAchievementsDto,
+  AdminUserSearchDto,
+  AchievementsDto,
+  BanUserPayload,
   AuthErrorCode,
   AuthResponseDto,
   AuthUserDto,
@@ -15,6 +20,7 @@ import type {
   ContestCreatePayload,
   ContestDto,
   ContestLeaderboardDto,
+  ContestSubmissionDto,
   CourseAccessResponseDto,
   CourseCatalogBackendDto,
   CourseLearningViewDto,
@@ -41,8 +47,21 @@ import type {
   SubmissionHistoryDetailDto,
   TelegramAuthPayload
 } from "@/types";
+import { parseAchievements } from "./achievements";
+import {
+  normalizeAdminBanReason,
+  parseAdminBanResult,
+  parseAdminUserAchievements,
+  parseAdminUserSearch
+} from "./adminUsers";
 import { parseLeaderboard, parseRatingSummary } from "./rating";
-import { parseContest, parseContestLeaderboard, parseContestList } from "./contests";
+import {
+  parseContest,
+  parseContestCreatePayload,
+  parseContestLeaderboard,
+  parseContestList,
+  parseContestSubmissions
+} from "./contests";
 import { groupCourseModules } from "./courseLevels";
 
 const API_BASE_URL = (
@@ -848,6 +867,84 @@ export async function getLeaderboard(signal?: AbortSignal): Promise<LeaderboardD
   return parseLeaderboard(await apiRequest<unknown>("/api/leaderboard", { auth: true, signal }));
 }
 
+export async function getMyAchievements(signal?: AbortSignal): Promise<AchievementsDto> {
+  return parseAchievements(await apiRequest<unknown>("/api/users/me/achievements", { auth: true, signal, cache: "no-store" }));
+}
+
+export async function getUserAchievements(username: string, signal?: AbortSignal): Promise<AchievementsDto> {
+  return parseAchievements(await apiRequest<unknown>(
+    `/api/users/profiles/${encodeURIComponent(username)}/achievements`,
+    { auth: true, signal, cache: "no-store" }
+  ));
+}
+
+// --- Админский раздел пользователей ---
+
+function adminUserIdPath(id: number): string {
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    throw new Error("Некорректный идентификатор пользователя.");
+  }
+  return String(id);
+}
+
+export async function searchAdminUsers(query: string, signal?: AbortSignal): Promise<AdminUserSearchDto[]> {
+  return parseAdminUserSearch(await apiRequest<unknown>(
+    `/api/admin/users/search?q=${encodeURIComponent(query.trim())}`,
+    { auth: true, signal, cache: "no-store" }
+  ));
+}
+
+export async function getAdminUserAchievements(id: number, signal?: AbortSignal): Promise<AdminUserAchievementsDto> {
+  return parseAdminUserAchievements(await apiRequest<unknown>(
+    `/api/admin/users/${adminUserIdPath(id)}/achievements`,
+    { auth: true, signal, cache: "no-store" }
+  ));
+}
+
+export async function setAdminUserAchievement(
+  id: number,
+  code: string,
+  granted: boolean | null
+): Promise<AdminUserAchievementsDto> {
+  if (typeof code !== "string" || !code.trim()) {
+    throw new Error("Некорректный код достижения.");
+  }
+  if (granted !== null && typeof granted !== "boolean") {
+    throw new Error("Некорректное значение достижения.");
+  }
+  return parseAdminUserAchievements(await apiRequest<unknown>(
+    `/api/admin/users/${adminUserIdPath(id)}/achievements/${encodeURIComponent(code)}`,
+    {
+      auth: true,
+      method: "PUT",
+      body: JSON.stringify({ granted }),
+      cache: "no-store"
+    }
+  ));
+}
+
+export async function setAdminUserBanned(
+  id: number,
+  banned: boolean,
+  reason?: string
+): Promise<AdminBanResultDto> {
+  if (typeof banned !== "boolean") {
+    throw new Error("Некорректное значение блокировки.");
+  }
+  const payload: BanUserPayload = { banned };
+  const normalizedReason = typeof reason === "string" ? normalizeAdminBanReason(reason) : null;
+  if (normalizedReason !== null) payload.reason = normalizedReason;
+  return parseAdminBanResult(await apiRequest<unknown>(
+    `/api/admin/users/${adminUserIdPath(id)}/ban`,
+    {
+      auth: true,
+      method: "PUT",
+      body: JSON.stringify(payload),
+      cache: "no-store"
+    }
+  ));
+}
+
 // Serialize position writes so fast task switching cannot restore an older task.
 let learningPositionWrite: Promise<unknown> = Promise.resolve();
 
@@ -916,10 +1013,11 @@ export async function joinContest(token: string, signal?: AbortSignal): Promise<
 }
 
 export async function createContest(payload: ContestCreatePayload): Promise<ContestDto> {
+  const validated = parseContestCreatePayload(payload);
   return parseContest(await apiRequest<unknown>("/api/contests", {
     auth: true,
     method: "POST",
-    body: JSON.stringify(payload),
+    body: JSON.stringify(validated),
     cache: "no-store"
   }));
 }
@@ -988,6 +1086,15 @@ export async function createContestCodeRun(
 
 export async function getContestLeaderboard(id: number, signal?: AbortSignal): Promise<ContestLeaderboardDto> {
   return parseContestLeaderboard(await apiRequest<unknown>(`/api/contests/${id}/leaderboard`, {
+    auth: true,
+    signal,
+    cache: "no-store"
+  }));
+}
+
+// Все посылки контеста для жюри (создателя) при jurySeesSubmissions=true.
+export async function getContestSubmissions(id: number, signal?: AbortSignal): Promise<ContestSubmissionDto[]> {
+  return parseContestSubmissions(await apiRequest<unknown>(`/api/contests/${id}/submissions`, {
     auth: true,
     signal,
     cache: "no-store"

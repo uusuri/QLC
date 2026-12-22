@@ -132,7 +132,12 @@ export default function ContestsPage() {
               <div><dt>Участников</dt><dd>{contest.participantCount}</dd></div>
             </dl>
             <div className="kit-contest-card-foot">
-              <span>{contest.isCreator ? "Вы создатель" : `Автор: @${contest.createdByUsername}`}</span>
+              <span className="kit-contest-card-foot-info">
+                <span>Жюри: @{contest.createdByUsername}</span>
+                <span className="kit-contest-card-flag">{contest.organizerParticipates ? "Жюри участвует" : "Жюри не участвует"}</span>
+                {contest.jurySeesSubmissions && <span className="kit-contest-card-flag is-warning">Видит все посылки</span>}
+                {contest.isCreator && <span className="kit-contest-card-flag">Вы создатель</span>}
+              </span>
               <span className="kit-contest-card-hint" aria-hidden="true">Открыть →</span>
             </div>
           </Link>

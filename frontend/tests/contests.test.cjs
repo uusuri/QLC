@@ -8,6 +8,8 @@ const load = require("./load-ts.cjs");
 
 const contests = load(path.join(__dirname, "../services/contests.ts"));
 const { ContestLeaderboardView } = load(path.join(__dirname, "../components/ContestLeaderboard.tsx"));
+const { ContestSubmissionsView } = load(path.join(__dirname, "../components/ContestSubmissions.tsx"));
+const { ContestJuryBadges } = load(path.join(__dirname, "../components/ContestJury.tsx"));
 const api = load(path.join(__dirname, "../services/api.ts"));
 
 const contest = {
@@ -22,6 +24,8 @@ const contest = {
   isCreator: true,
   inviteToken: "tok/en",
   participantCount: 3,
+  jurySeesSubmissions: true,
+  organizerParticipates: true,
   tasks: [
     { position: 1, taskId: 10, taskType: "CODE", difficulty: 2, lessonName: "Массивы" },
     { position: 2, taskId: 11, taskType: "TEST", difficulty: 1, lessonName: "Строки" }
@@ -31,6 +35,51 @@ const contest = {
 const entries = [
   { rank: 1, username: "alice", solved: 3, penaltyMinutes: 125 },
   { rank: 2, username: "bob", solved: 1, penaltyMinutes: 40 }
+];
+
+const submissions = [
+  {
+    id: "sub-1",
+    username: "bob",
+    taskPosition: 1,
+    taskId: 10,
+    language: "CPP23",
+    status: "FINISHED",
+    verdict: "AC",
+    executionTime: 12,
+    memoryUsed: 2048,
+    createdAt: "2026-12-21T15:05:00Z",
+    sourceCode: "int main(){}",
+    submittedAnswer: null
+  },
+  {
+    id: "sub-2",
+    username: "alice",
+    taskPosition: null,
+    taskId: 11,
+    language: null,
+    status: "FINISHED",
+    verdict: "WA",
+    executionTime: null,
+    memoryUsed: null,
+    createdAt: "2026-12-21T15:06:00Z",
+    sourceCode: null,
+    submittedAnswer: "42"
+  },
+  {
+    id: "sub-3",
+    username: "carol",
+    taskPosition: 2,
+    taskId: 11,
+    language: null,
+    status: "QUEUED",
+    verdict: null,
+    executionTime: null,
+    memoryUsed: null,
+    createdAt: "2026-12-21T15:07:00Z",
+    sourceCode: null,
+    submittedAnswer: null
+  }
 ];
 
 test("contest parser accepts valid contests and rejects malformed payloads", () => {
@@ -57,6 +106,10 @@ test("contest parser accepts valid contests and rejects malformed payloads", () 
     { ...contest, inviteToken: "" },
     { ...contest, participantCount: -1 },
     { ...contest, participantCount: 2.5 },
+    { ...contest, jurySeesSubmissions: "yes" },
+    { ...contest, jurySeesSubmissions: undefined },
+    { ...contest, organizerParticipates: 1 },
+    { ...contest, organizerParticipates: null },
     { ...contest, tasks: "no" },
     { ...contest, tasks: [{ ...contest.tasks[0], position: 0 }] },
     { ...contest, tasks: [{ ...contest.tasks[0], taskId: 0 }] },
@@ -71,6 +124,83 @@ test("contest parser accepts valid contests and rejects malformed payloads", () 
   for (const value of [null, undefined, {}, "no", [contest, null]]) {
     assert.throws(() => contests.parseContestList(value), /список контестов/i);
   }
+});
+
+test("contest create payload parser validates jury settings and task bounds", () => {
+  const payload = {
+    title: "Зимний контест",
+    descriptionMd: "**Привет**",
+    startAt: contest.startAt,
+    durationMinutes: 120,
+    taskIds: [10, 11],
+    jurySeesSubmissions: true,
+    organizerParticipates: false
+  };
+  assert.deepEqual(contests.parseContestCreatePayload(payload), payload);
+  assert.deepEqual(contests.parseContestCreatePayload({ ...payload, extra: true }), payload);
+  assert.deepEqual(contests.parseContestCreatePayload({
+    ...payload,
+    taskIds: Array.from({ length: 13 }, (_, index) => index + 1)
+  }).taskIds.length, 13);
+
+  const withoutKeeper = { ...payload };
+  delete withoutKeeper.jurySeesSubmissions;
+  const withoutOrganizer = { ...payload };
+  delete withoutOrganizer.organizerParticipates;
+  for (const value of [
+    null, undefined, [], "payload", {},
+    withoutKeeper, withoutOrganizer,
+    { ...payload, jurySeesSubmissions: "true" },
+    { ...payload, organizerParticipates: 0 },
+    { ...payload, title: "   " },
+    { ...payload, title: "x".repeat(151) },
+    { ...payload, descriptionMd: null },
+    { ...payload, startAt: "not-a-date" },
+    { ...payload, durationMinutes: 14 },
+    { ...payload, durationMinutes: 1441 },
+    { ...payload, durationMinutes: 120.5 },
+    { ...payload, taskIds: [] },
+    { ...payload, taskIds: Array.from({ length: 14 }, (_, index) => index + 1) },
+    { ...payload, taskIds: [10, 10] },
+    { ...payload, taskIds: [0] }
+  ]) {
+    assert.throws(() => contests.parseContestCreatePayload(value), /данные для создания контеста/i);
+  }
+});
+
+test("contest submissions parser accepts nullable payload fields and rejects garbage", () => {
+  assert.deepEqual(contests.parseContestSubmissions(submissions), submissions);
+  assert.deepEqual(contests.parseContestSubmissions([{ ...submissions[0], extra: true }]), [submissions[0]]);
+  assert.deepEqual(contests.parseContestSubmissions([]), []);
+  assert.deepEqual(contests.parseContestSubmissions([
+    { ...submissions[0], sourceCode: "", submittedAnswer: "" }
+  ])[0].sourceCode, "");
+
+  for (const value of [
+    null, undefined, [null], "subs", {},
+    { ...submissions[0], id: "" },
+    { ...submissions[0], username: "  " },
+    { ...submissions[0], taskPosition: 0 },
+    { ...submissions[0], taskPosition: undefined },
+    { ...submissions[0], taskPosition: "1" },
+    { ...submissions[0], taskId: 0 },
+    { ...submissions[0], language: 5 },
+    { ...submissions[0], status: "" },
+    { ...submissions[0], verdict: 1 },
+    { ...submissions[0], executionTime: -1 },
+    { ...submissions[0], executionTime: "12" },
+    { ...submissions[0], memoryUsed: NaN },
+    { ...submissions[0], createdAt: "bad" },
+    { ...submissions[0], sourceCode: 5 },
+    { ...submissions[0], submittedAnswer: true }
+  ]) {
+    assert.throws(() => contests.parseContestSubmissions(value), /посылки контеста/i, JSON.stringify(value));
+  }
+
+  assert.equal(contests.contestSubmissionTaskLabel(submissions[0]), "Задача 1");
+  assert.equal(contests.contestSubmissionTaskLabel(submissions[1]), "Задача #11");
+  assert.equal(contests.formatContestSubmissionDate("bad"), "—");
+  assert.notEqual(contests.formatContestSubmissionDate(submissions[0].createdAt), "—");
 });
 
 test("contest leaderboard parser accepts entries and null me and rejects garbage", () => {
@@ -167,6 +297,9 @@ test("contest creation gate, datetime-local conversion and validation work", () 
     taskIds: [10, 11]
   };
   assert.equal(contests.contestCreateError(base, now), null);
+  assert.equal(contests.contestCreateError({
+    ...base, organizerParticipates: true, jurySeesSubmissions: false
+  }, now), null);
   assert.equal(contests.contestCreateError({ ...base, taskIds: Array.from({ length: 13 }, (_, index) => index + 1) }, now), null);
   assert.match(contests.contestCreateError({ ...base, title: "   " }, now), /название/i);
   assert.match(contests.contestCreateError({ ...base, title: "x".repeat(151) }, now), /150/);
@@ -191,6 +324,9 @@ test("contests page renders whole clickable cards without nested links in a resp
   assert.ok(inner.includes("kit-contest-card-head"));
   assert.ok(inner.includes("kit-contest-meta"));
   assert.ok(inner.includes("kit-contest-card-foot"));
+  assert.ok(inner.includes("Жюри: @{contest.createdByUsername}"));
+  assert.ok(inner.includes("contest.organizerParticipates ? \"Жюри участвует\" : \"Жюри не участвует\""));
+  assert.ok(inner.includes("contest.jurySeesSubmissions &&"));
   assert.ok(inner.includes("Открыть →"));
   assert.ok(!inner.includes("<a"));
   assert.ok(!inner.includes("<Link"));
@@ -254,6 +390,7 @@ test("contest API methods use auth, no-store, signals and idempotency keys", asy
     if (url.endsWith("/api/contests") && options.method === "POST") body = contest;
     else if (url.endsWith("/api/contests")) body = [contest];
     else if (url.includes("/leaderboard")) body = board;
+    else if (url.endsWith("/api/contests/7/submissions")) body = submissions;
     else if (url.includes("/tasks/1/submissions")) body = { id: "sub-1", status: "QUEUED" };
     else if (url.includes("/tasks/1/answers")) body = { id: "sub-2", taskId: 10, status: "FINISHED", verdict: "AC", createdAt: "2026-12-21T15:00:00" };
     else if (url.includes("/tasks/1/runs")) body = { id: "run-1", status: "FINISHED", message: null, tests: [] };
@@ -273,7 +410,9 @@ test("contest API methods use auth, no-store, signals and idempotency keys", asy
       descriptionMd: "**Привет**",
       startAt: contest.startAt,
       durationMinutes: 120,
-      taskIds: [10, 11]
+      taskIds: [10, 11],
+      jurySeesSubmissions: true,
+      organizerParticipates: false
     }), contest);
     assert.deepEqual(await api.getContestTask(7, 1, signal), task);
     assert.deepEqual(await api.createContestSubmission(7, 1, { language: "CPP23", sourceCode: "int main(){}" }, signal),
@@ -281,6 +420,7 @@ test("contest API methods use auth, no-store, signals and idempotency keys", asy
     assert.equal((await api.submitContestAnswer(7, 1, { numericAnswer: "42" }, signal)).verdict, "AC");
     assert.equal((await api.createContestCodeRun(7, 1, { language: "CPP23", sourceCode: "x", tests: [] }, signal)).id, "run-1");
     assert.deepEqual(await api.getContestLeaderboard(7, signal), board);
+    assert.deepEqual(await api.getContestSubmissions(7, signal), submissions);
 
     const expected = [
       ["GET", "/api/contests"],
@@ -291,7 +431,8 @@ test("contest API methods use auth, no-store, signals and idempotency keys", asy
       ["POST", "/api/contests/7/tasks/1/submissions"],
       ["POST", "/api/contests/7/tasks/1/answers"],
       ["POST", "/api/contests/7/tasks/1/runs"],
-      ["GET", "/api/contests/7/leaderboard"]
+      ["GET", "/api/contests/7/leaderboard"],
+      ["GET", "/api/contests/7/submissions"]
     ];
     assert.equal(calls.length, expected.length);
     calls.forEach((call, index) => {
@@ -300,7 +441,7 @@ test("contest API methods use auth, no-store, signals and idempotency keys", asy
       assert.equal(call.options.cache, "no-store");
       assert.equal(call.options.headers.get("Authorization"), "Bearer secret-token");
     });
-    for (const index of [0, 1, 2, 4, 5, 6, 7, 8]) {
+    for (const index of [0, 1, 2, 4, 5, 6, 7, 8, 9]) {
       assert.equal(calls[index].options.signal, signal);
     }
     const idempotencyKey = calls[5].options.headers.get("Idempotency-Key");
@@ -312,12 +453,91 @@ test("contest API methods use auth, no-store, signals and idempotency keys", asy
       descriptionMd: "**Привет**",
       startAt: contest.startAt,
       durationMinutes: 120,
-      taskIds: [10, 11]
+      taskIds: [10, 11],
+      jurySeesSubmissions: true,
+      organizerParticipates: false
     });
   } finally {
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
   }
+});
+
+test("contest jury badges reflect participation and submissions visibility", () => {
+  const both = renderToStaticMarkup(React.createElement(ContestJuryBadges,
+    { organizerParticipates: true, jurySeesSubmissions: true }));
+  assert.ok(both.includes("Жюри участвует"));
+  assert.ok(both.includes("Жюри видит все посылки"));
+  assert.ok(both.includes("is-warning"));
+
+  const hidden = renderToStaticMarkup(React.createElement(ContestJuryBadges,
+    { organizerParticipates: false, jurySeesSubmissions: false }));
+  assert.ok(hidden.includes("Жюри не участвует"));
+  assert.ok(!hidden.includes("Жюри видит все посылки"));
+  assert.ok(hidden.includes("is-muted"));
+  assert.ok(!hidden.includes("Жюри участвует"));
+
+  const onlyJury = renderToStaticMarkup(React.createElement(ContestJuryBadges,
+    { organizerParticipates: true, jurySeesSubmissions: false }));
+  assert.ok(onlyJury.includes("Жюри участвует"));
+  assert.ok(!onlyJury.includes("Жюри видит все посылки"));
+  assert.ok(!onlyJury.includes("is-warning"));
+});
+
+test("contest submissions view renders table, expandable payloads, escaped code and empty state", () => {
+  const html = renderToStaticMarkup(React.createElement(ContestSubmissionsView, { data: submissions }));
+  assert.ok(html.includes("<caption"));
+  assert.ok(html.includes("Посылки участников контеста"));
+  for (const head of ["Время", "Участник", "Задача", "Язык", "Результат", "Решение"]) {
+    const escaped = head.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    assert.match(html, new RegExp(`<th scope="col"[^>]*>${escaped}</th>`), `missing header ${head}`);
+  }
+  const tbody = html.match(/<tbody>([\s\S]*?)<\/tbody>/)[1];
+  assert.equal((tbody.match(/<tr\b/g) ?? []).length, 3);
+  assert.ok(html.includes('href="/users/bob"'));
+  assert.ok(html.includes('href="/users/alice"'));
+  assert.ok(html.includes(">@carol</a>"));
+  assert.ok(html.includes("Задача 1"));
+  assert.ok(html.includes("Задача #11"));
+  assert.ok(html.includes("C++"));
+  assert.ok(html.includes("AC · Принято"));
+  assert.ok(html.includes("WA · Неверный ответ"));
+  assert.ok(html.includes("12 мс / 2 МБ"));
+  assert.ok(html.includes("В очереди"));
+  assert.ok(html.includes("2026-12-21T15:05:00Z"));
+  assert.ok(html.includes("<details"));
+  assert.ok(html.includes("<summary>Код</summary>"));
+  assert.ok(html.includes("<summary>Ответ</summary>"));
+  assert.ok(html.includes('<pre class="kit-contest-submission-code">int main(){}</pre>'));
+  assert.ok(html.includes('<pre class="kit-contest-submission-code">42</pre>'));
+  assert.ok(html.includes("kit-contest-submissions-missing"));
+  assert.ok(html.includes("kit-contest-submissions-scroll"));
+
+  const evil = renderToStaticMarkup(React.createElement(ContestSubmissionsView,
+    { data: [{ ...submissions[0], sourceCode: '<script>alert("x")</script>' }] }));
+  assert.ok(evil.includes("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;"));
+  assert.ok(!evil.includes("<script>"));
+
+  const empty = renderToStaticMarkup(React.createElement(ContestSubmissionsView, { data: [] }));
+  assert.ok(empty.includes("Посылок пока нет."));
+  assert.ok(!empty.includes("<table"));
+});
+
+test("contest creation and contest page wire jury settings and organizer gates", () => {
+  const newPage = readFileSync(path.join(__dirname, "../app/contests/new/page.tsx"), "utf8");
+  assert.match(newPage, /const \[organizerParticipates, setOrganizerParticipates\] = useState\(true\)/);
+  assert.match(newPage, /const \[jurySeesSubmissions, setJurySeesSubmissions\] = useState\(false\)/);
+  assert.ok(newPage.includes("Я участвую"));
+  assert.ok(newPage.includes("Жюри видит все посылки"));
+  assert.match(newPage, /taskIds: selectedTasks\.map\(\(task\) => task\.id\),\s*organizerParticipates,\s*jurySeesSubmissions/);
+
+  const detailPage = readFileSync(path.join(__dirname, "../app/contests/[id]/page.tsx"), "utf8");
+  assert.ok(detailPage.includes("Жюри: @{contest.createdByUsername}"));
+  assert.ok(detailPage.includes("<ContestJuryBadges"));
+  assert.match(detailPage, /contest\.isCreator && !contest\.organizerParticipates/);
+  assert.match(detailPage, /contest\.isCreator && contest\.jurySeesSubmissions/);
+  assert.ok(detailPage.includes("<ContestSubmissions"));
+  assert.ok(detailPage.includes("canSolve && <div"));
 });
 
 test("contest submission requires an auth token before touching the network", async (t) => {

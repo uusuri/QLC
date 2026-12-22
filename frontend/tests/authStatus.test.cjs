@@ -59,10 +59,15 @@ test("account menu exposes profile and logout to every user and content manageme
     assert.ok(keys.includes("profile"), String(role));
     assert.ok(keys.includes("logout"), String(role));
     assert.equal(keys.includes("admin"), role === "ROLE_ADMIN", String(role));
+    assert.equal(keys.includes("admin-users"), role === "ROLE_ADMIN", String(role));
     assert.equal(items.find((item) => item.key === "profile").href, "/profile");
     if (role === "ROLE_ADMIN") {
       assert.equal(items.find((item) => item.key === "admin").href, "/admin/content");
       assert.equal(items.find((item) => item.key === "admin").label, "Управление контентом");
+      assert.equal(items.find((item) => item.key === "admin-users").href, "/admin/users");
+      assert.equal(items.find((item) => item.key === "admin-users").label, "Пользователи");
+      const adminIndex = items.findIndex((item) => item.key === "admin");
+      assert.equal(items[adminIndex + 1].key, "admin-users");
     }
   }
 });
@@ -112,11 +117,15 @@ test("open menu renders profile and logout for a user, and adds admin content ma
   assert.ok(userHtml.includes("Выйти"));
   assert.ok(!userHtml.includes("Управление контентом"));
   assert.ok(!userHtml.includes("/admin/content"));
+  assert.ok(!userHtml.includes("/admin/users"));
+  assert.ok(!userHtml.includes(">Пользователи<"));
 
   const adminHtml = renderHtml({ user: authUser("ROLE_ADMIN"), menuOpen: true });
   assert.ok(adminHtml.includes('href="/profile"'));
   assert.ok(adminHtml.includes('href="/admin/content"'));
+  assert.ok(adminHtml.includes('href="/admin/users"'));
   assert.ok(adminHtml.includes("Управление контентом"));
+  assert.ok(adminHtml.includes("Пользователи"));
   assert.ok(adminHtml.includes("Выйти"));
   assert.match(adminHtml, /<button(?=[^>]*type="button")[^>]*>Выйти<\/button>/);
   assert.ok(!adminHtml.includes('role="menuitem"'));

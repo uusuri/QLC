@@ -36,6 +36,14 @@ public class Contest {
   @Column(name = "duration_minutes", nullable = false)
   private int durationMinutes;
 
+  // Jury (creator) can inspect all participant submissions only when explicitly enabled.
+  @Column(name = "jury_sees_submissions", nullable = false)
+  private boolean jurySeesSubmissions;
+
+  // False means the creator is jury-only: no participant row, leaderboard entry or submissions.
+  @Column(name = "organizer_participates", nullable = false)
+  private boolean organizerParticipates = true;
+
   @Column(name = "created_at", nullable = false)
   private LocalDateTime createdAt;
 
