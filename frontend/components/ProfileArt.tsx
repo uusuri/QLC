@@ -18,6 +18,9 @@ export function ProfileArt({ text }: { text: string | null | undefined }) {
   </figure>;
 }
 
+const AUTOSAVE_DELAY_MS = 750;
+const SAVED_MESSAGE_MS = 2000;
+
 export function ProfileArtEditor({ username, userId }: { username: string; userId: number }) {
   const [draft, setDraft] = useState("");
   const [saved, setSaved] = useState("");
@@ -29,11 +32,13 @@ export function ProfileArtEditor({ username, userId }: { username: string; userI
   const [attempt, setAttempt] = useState(0);
   const alive = useRef(true);
   const savingRef = useRef(false);
+  const failedTextRef = useRef<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setError("");
+    failedTextRef.current = null;
     void getPublicProfile(username, controller.signal).then(profile => {
       if (controller.signal.aborted) return;
       if (!profile.accessible || profile.id !== userId) throw new Error("Аккаунт изменился. Обновите страницу.");
@@ -53,6 +58,28 @@ export function ProfileArtEditor({ username, userId }: { username: string; userI
     return () => { alive.current = false; };
   }, []);
 
+  useEffect(() => {
+    if (!loaded || loading || saving) return;
+    if (draft === saved) return;
+    if (failedTextRef.current === draft) return;
+    const validation = validateProfileArtText(draft);
+    if (validation) {
+      setError(validation);
+      setMessage("");
+      return;
+    }
+    const timer = setTimeout(() => { void save(); }, AUTOSAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [draft, saved, loaded, loading, saving, userId]);
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => {
+      if (alive.current) setMessage("");
+    }, SAVED_MESSAGE_MS);
+    return () => clearTimeout(timer);
+  }, [message]);
+
   async function save() {
     if (savingRef.current || !loaded || loading) return;
     const validation = validateProfileArtText(draft);
@@ -64,11 +91,16 @@ export function ProfileArtEditor({ username, userId }: { username: string; userI
     try {
       const result = await updateProfileArtText(userId, draft || null);
       if (alive.current) {
+        failedTextRef.current = null;
         setSaved(result.profileArtText ?? "");
         setMessage("Сохранено.");
       }
     } catch (err) {
-      if (alive.current) setError(`${err instanceof TypeError ? "Нет связи с сервером." : err instanceof Error ? err.message : "Ошибка сохранения."} Текст остался в поле; скопируйте его перед уходом. Результат на сервере мог измениться.`);
+      if (alive.current) {
+        failedTextRef.current = draft;
+        setMessage("");
+        setError(`${err instanceof TypeError ? "Нет связи с сервером." : err instanceof Error ? err.message : "Ошибка сохранения."} Текст остался в поле. Автосохранение повторится после изменения текста. Результат на сервере мог измениться.`);
+      }
     } finally {
       savingRef.current = false;
       if (alive.current) setSaving(false);
@@ -78,11 +110,7 @@ export function ProfileArtEditor({ username, userId }: { username: string; userI
   return <div className="col-span-full min-w-0 w-full md:col-span-1">
     <label htmlFor="profile-art-text" className="text-xs text-muted">Текст профиля</label>
     <textarea id="profile-art-text" className="mt-2 block h-32 w-full min-w-0 resize-none overflow-auto rounded border border-line bg-transparent p-2 font-mono text-sm text-white" wrap="off"
-      value={draft} disabled={!loaded || loading || saving} onChange={event => { setDraft(event.target.value); setError(""); setMessage(""); }} />
-    <div className="mt-2 flex flex-wrap gap-3 text-xs">
-      <button type="button" className="text-acid disabled:opacity-50" disabled={!loaded || loading || saving || draft === saved} onClick={() => void save()}>Сохранить</button>
-      <button type="button" className="text-muted disabled:opacity-50" disabled={!loaded || loading || saving || !draft} onClick={() => { setDraft(""); setError(""); setMessage(""); }}>Очистить</button>
-    </div>
+      value={draft} disabled={!loaded || loading} onChange={event => { setDraft(event.target.value); failedTextRef.current = null; setError(""); setMessage(""); }} />
     {loading && <p className="text-xs text-muted" role="status">Загрузка…</p>}
     {saving && <p className="text-xs text-muted" role="status">Сохраняем…</p>}
     {message && <p className="text-xs text-muted" role="status">{message}</p>}
