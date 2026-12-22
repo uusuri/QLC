@@ -46,10 +46,9 @@ export function ActivityCalendar({ activity, own = false }: { activity: UserActi
         </div>
       </div>
     </div>
-    <div className="kit-activity-footer">
-      <p role="status">{chosen && !own ? `${activityDateLabel(chosen.date)} · ${activityCountLabel(chosen.count)}` : ""}</p>
-      <div aria-label="Ярче — больше отправок" className="kit-activity-legend">{[0, 1, 2, 3, 4].map(level => <span aria-hidden="true" className="kit-activity-day" data-level={level} key={level} />)}</div>
-    </div>
+    {chosen && !own && <div className="kit-activity-footer">
+      <p role="status">{`${activityDateLabel(chosen.date)} · ${activityCountLabel(chosen.count)}`}</p>
+    </div>}
     {own && selected && <DailySubmissions key={selected} date={selected} onClose={() => setSelected(null)} />}
   </section>;
 }

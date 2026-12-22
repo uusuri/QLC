@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const { test } = require("node:test");
 const React = require("react");
@@ -54,6 +55,25 @@ test("calendar renders accessible labels, one keyboard entry point and counts on
   assert.ok(!html.includes("Практика за год"));
   assert.ok(!html.includes("Меньше</span>"));
   assert.ok(!html.includes("NaN"));
+  assert.ok(!html.includes("kit-activity-legend"), "activity legend must be removed");
+  assert.ok(!html.includes("Ярче — больше отправок"));
+  assert.ok(!html.includes("kit-activity-footer"), "empty footer must not render");
+});
+
+test("activity footer is reserved for a selected day in someone else's profile and spacing stays compact", () => {
+  const source = readFileSync(path.join(__dirname, "../components/ActivityCalendar.tsx"), "utf8");
+  const css = readFileSync(path.join(__dirname, "../app/globals.css"), "utf8");
+  const data = year(undefined, undefined, [{ date:"2026-10-24", count:5 }]);
+  const ownHtml = renderToStaticMarkup(React.createElement(ActivityCalendar, { activity:data, own:true }));
+  const otherHtml = renderToStaticMarkup(React.createElement(ActivityCalendar, { activity:data }));
+  assert.ok(!ownHtml.includes("kit-activity-footer"));
+  assert.ok(!otherHtml.includes("kit-activity-footer"));
+  assert.match(source, /\{chosen && !own && <div className="kit-activity-footer">/);
+  assert.ok(!source.includes("kit-activity-legend"));
+  assert.ok(!source.includes("Ярче — больше отправок"));
+  assert.doesNotMatch(css, /\.kit-activity-legend\b/);
+  assert.match(css, /\.kit-activity-scroll \{[^}]*padding: \.25rem 0;/);
+  assert.match(css, /\.kit-activity-footer \{[^}]*margin: 0; padding: 0;/);
 });
 
 test("profile, search and friends reads are cancellable no-store requests with encoded user names", async t => {

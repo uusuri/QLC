@@ -1,7 +1,9 @@
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
+const Module = require("node:module");
 const path = require("node:path");
 const { test } = require("node:test");
+const ts = require("typescript");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const load = require("./load-ts.cjs");
@@ -160,4 +162,235 @@ test("achievement API helpers use auth, no-store, encoded usernames and forward 
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
   }
+});
+
+function findAll(node, predicate, out = []) {
+  if (!node || typeof node !== "object") return out;
+  if (Array.isArray(node)) {
+    for (const child of node) findAll(child, predicate, out);
+    return out;
+  }
+  if (!React.isValidElement(node)) return out;
+  if (predicate(node)) out.push(node);
+  findAll(node.props?.children, predicate, out);
+  return out;
+}
+
+const flush = async () => {
+  for (let i = 0; i < 6; i += 1) await new Promise(resolve => setImmediate(resolve));
+};
+
+function loadAchievementsTile(apiMock) {
+  const file = path.join(__dirname, "../components/AchievementsGrid.tsx");
+  const states = [];
+  const refs = [];
+  const depSlots = [];
+  const effects = [];
+  const cleanups = [];
+  let cursor = 0;
+  const hooks = {
+    useState(initial) {
+      const index = cursor++;
+      if (!(index in states)) states[index] = initial;
+      return [states[index], value => {
+        states[index] = typeof value === "function" ? value(states[index]) : value;
+      }];
+    },
+    useEffect(effect, deps) {
+      const index = cursor++;
+      if (!depSlots[index] || deps.some((value, i) => value !== depSlots[index][i])) {
+        depSlots[index] = deps;
+        effects.push(effect);
+      }
+    },
+    useRef(initial) {
+      const index = cursor++;
+      if (!(index in refs)) refs[index] = { current: initial };
+      return refs[index];
+    }
+  };
+  const compiled = new Module(file, module);
+  compiled.paths = Module._nodeModulePaths(path.dirname(file));
+  const nativeRequire = compiled.require.bind(compiled);
+  compiled.require = name => {
+    if (name === "react") return hooks;
+    if (name === "@/components/DesignKit") return load(path.join(__dirname, "../components/DesignKit.tsx"));
+    if (name === "../services/api") return apiMock;
+    if (name === "../services/achievements") return load(path.join(__dirname, "../services/achievements.ts"));
+    return nativeRequire(name);
+  };
+  compiled._compile(ts.transpileModule(readFileSync(file, "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, esModuleInterop: true }
+  }).outputText, file);
+  const render = () => {
+    cursor = 0;
+    return compiled.exports.AchievementsTile();
+  };
+  const flushEffects = () => {
+    for (const effect of effects.splice(0)) {
+      const cleanup = effect();
+      if (typeof cleanup === "function") cleanups.push(cleanup);
+    }
+  };
+  const cleanupEffects = () => {
+    for (const cleanup of cleanups.splice(0)) cleanup();
+  };
+  return { render, flushEffects, cleanupEffects, exports: compiled.exports };
+}
+
+test("achievementPercent rounds progress and guards a zero total", () => {
+  const { achievementPercent } = load(path.join(__dirname, "../components/AchievementsGrid.tsx"));
+  assert.equal(achievementPercent(15, 30), 50);
+  assert.equal(achievementPercent(1, 3), 33);
+  assert.equal(achievementPercent(2, 3), 67);
+  assert.equal(achievementPercent(30, 30), 100);
+  assert.equal(achievementPercent(0, 0), 0);
+});
+
+test("AchievementsTile renders loading, percent, earned/total and opens the 30-achievement dialog", async () => {
+  const requests = [];
+  const apiMock = {
+    getMyAchievements(signal) {
+      return new Promise((resolve, reject) => requests.push({ signal, resolve, reject }));
+    }
+  };
+  const tile = loadAchievementsTile(apiMock);
+
+  const loadingTree = tile.render();
+  tile.flushEffects();
+  assert.equal(requests.length, 1);
+  assert.ok(requests[0].signal instanceof AbortSignal);
+  const loadingHtml = renderToStaticMarkup(loadingTree);
+  assert.ok(loadingHtml.includes('class="kit-profile-tile kit-profile-tile-button"'));
+  assert.ok(loadingHtml.includes("utility-icons/check.svg"));
+  assert.ok(loadingHtml.includes(">—%<"));
+  assert.ok(loadingHtml.includes(">Загрузка…<"));
+  assert.ok(loadingHtml.includes('role="status"'));
+  assert.ok(loadingHtml.includes('class="kit-profile-tile-caption">Достижения<'));
+  assert.ok(loadingHtml.includes('type="button"'));
+  assert.ok(loadingHtml.includes('aria-label="Достижения: загрузка…"'));
+  assert.ok(!loadingHtml.includes("<dialog"));
+
+  requests[0].resolve(makePayload());
+  await flush();
+  const loadedTree = tile.render();
+  const loadedHtml = renderToStaticMarkup(loadedTree);
+  assert.ok(loadedHtml.includes(">50%<"));
+  assert.ok(loadedHtml.includes(">15 / 30<"));
+  assert.ok(loadedHtml.includes('aria-label="Достижения: 50%. Открыть достижения"'));
+  assert.ok(loadedHtml.includes('aria-haspopup="dialog"'));
+  assert.ok(loadedHtml.includes('class="kit-dialog kit-achievements-dialog"'));
+  assert.ok(loadedHtml.includes('aria-labelledby="achievements-dialog-title"'));
+  assert.ok(loadedHtml.includes('<h2 id="achievements-dialog-title">Достижения</h2>'));
+  assert.ok(loadedHtml.includes('aria-label="Закрыть достижения"'));
+  assert.equal((loadedHtml.match(/class="kit-achievement-card /g) || []).length, 30);
+
+  const dialogEl = findAll(loadedTree, el => el.type === "dialog")[0];
+  assert.ok(dialogEl, "dialog must render once achievements are loaded");
+  const ref = dialogEl.props.ref || dialogEl.ref;
+  assert.ok(ref && typeof ref === "object");
+  const dialogCalls = [];
+  ref.current = {
+    open: false,
+    showModal() {
+      dialogCalls.push("showModal");
+      this.open = true;
+    },
+    close() {
+      dialogCalls.push("close");
+      this.open = false;
+    }
+  };
+
+  const tileButton = findAll(loadedTree, el => el.type === "button" && el.props.className?.includes("kit-profile-tile-button"))[0];
+  assert.equal(tileButton.props["aria-expanded"], false);
+  tileButton.props.onClick();
+  assert.deepEqual(dialogCalls, ["showModal"]);
+  const openTree = tile.render();
+  const openHtml = renderToStaticMarkup(openTree);
+  assert.ok(openHtml.includes('aria-expanded="true"'));
+
+  const closeButton = findAll(openTree, el => el.type === "button" && el.props.className === "kit-achievements-dialog-close")[0];
+  assert.ok(closeButton);
+  closeButton.props.onClick();
+  assert.deepEqual(dialogCalls, ["showModal", "close"]);
+  assert.ok(renderToStaticMarkup(tile.render()).includes('aria-expanded="false"'));
+
+  const reopenedTree = tile.render();
+  const reopenButton = findAll(reopenedTree, el => el.type === "button" && el.props.className?.includes("kit-profile-tile-button"))[0];
+  reopenButton.props.onClick();
+  assert.deepEqual(dialogCalls, ["showModal", "close", "showModal"]);
+  const reopenedDialog = findAll(tile.render(), el => el.type === "dialog")[0];
+  reopenedDialog.props.onClose();
+  assert.ok(renderToStaticMarkup(tile.render()).includes('aria-expanded="false"'));
+
+  tile.cleanupEffects();
+  assert.equal(requests[0].signal.aborted, true);
+});
+
+test("AchievementsTile shows an error, retries on activation and never opens without data", async () => {
+  const requests = [];
+  const apiMock = {
+    getMyAchievements(signal) {
+      return new Promise((resolve, reject) => requests.push({ signal, resolve, reject }));
+    }
+  };
+  const tile = loadAchievementsTile(apiMock);
+
+  const loadingTree = tile.render();
+  tile.flushEffects();
+  const loadingButton = findAll(loadingTree, el => el.type === "button" && el.props.className?.includes("kit-profile-tile-button"))[0];
+  loadingButton.props.onClick();
+  assert.equal(requests.length, 1, "click while loading must not fetch again or open the dialog");
+  assert.ok(!renderToStaticMarkup(loadingTree).includes("<dialog"));
+
+  requests[0].reject(new Error("offline"));
+  await flush();
+  const errorTree = tile.render();
+  const errorHtml = renderToStaticMarkup(errorTree);
+  assert.ok(errorHtml.includes(">—%<"));
+  assert.ok(errorHtml.includes('role="alert"'));
+  assert.ok(errorHtml.includes("Ошибка · повторить"));
+  assert.ok(errorHtml.includes('aria-label="Не удалось загрузить достижения. Нажмите, чтобы повторить"'));
+  assert.ok(!errorHtml.includes("<dialog"));
+
+  const errorButton = findAll(errorTree, el => el.type === "button" && el.props.className?.includes("kit-profile-tile-button"))[0];
+  errorButton.props.onClick();
+  tile.cleanupEffects();
+  tile.render();
+  tile.flushEffects();
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].signal.aborted, true);
+  assert.notEqual(requests[1].signal, requests[0].signal);
+
+  requests[1].resolve(makePayload());
+  await flush();
+  const recoveredHtml = renderToStaticMarkup(tile.render());
+  assert.ok(recoveredHtml.includes(">50%<"));
+  assert.ok(recoveredHtml.includes('aria-label="Достижения: 50%. Открыть достижения"'));
+
+  tile.cleanupEffects();
+  assert.equal(requests[1].signal.aborted, true);
+});
+
+test("personal profile renders the achievements tile while the public profile keeps the full grid", () => {
+  const profile = readFileSync(path.join(__dirname, "../app/profile/page.tsx"), "utf8");
+  const publicProfile = readFileSync(path.join(__dirname, "../components/PublicProfile.tsx"), "utf8");
+  const css = readFileSync(path.join(__dirname, "../app/globals.css"), "utf8");
+
+  assert.ok(profile.includes('import { AchievementsTile } from "@/components/AchievementsGrid";'));
+  assert.ok(profile.includes("<AchievementsTile key={`achievements:${user.id}`} />"));
+  assert.ok(!profile.includes("import { Achievements }"));
+  assert.ok(!profile.includes("<Achievements "));
+  assert.ok(!profile.includes("<Achievements key="));
+  assert.ok(publicProfile.includes('<Achievements key={`achievements:${profile.username}`} username={profile.username} />'));
+  assert.ok(!publicProfile.includes("AchievementsTile"));
+
+  assert.match(css, /\.kit-achievements-dialog \{[^}]*position:fixed;[^}]*inset:0;[^}]*margin:auto/);
+  assert.match(css, /\.kit-achievements-dialog \{[^}]*max-width:1100px/);
+  assert.match(css, /\.kit-achievements-dialog \{[^}]*max-height:90vh/);
+  assert.match(css, /\.kit-achievements-dialog \{[^}]*overflow:auto/);
+  assert.match(css, /\.kit-achievements-dialog::backdrop \{[^}]*background:rgba\(0,0,0,\.75\)/);
+  assert.match(css, /\.kit-achievements-dialog-close \{[^}]*position:absolute/);
+  assert.match(css, /@media \(max-width:767px\) \{[\s\S]*?\.kit-achievements-dialog \{[^}]*width:calc\(100% - 16px\)/);
 });

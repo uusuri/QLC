@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { courseLanguage } from "@/components/courseLanguages";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type MouseEvent } from "react";
 
 import { CourseArtwork, KitIcon } from "@/components/DesignKit";
-import { Achievements } from "@/components/AchievementsGrid";
+import { AchievementsTile } from "@/components/AchievementsGrid";
 import { useAuth } from "@/components/AuthProvider";
 import { SiteFooter } from "@/components/SiteFooter";
 import { ContinueLearningTile } from "@/components/ContinueLearning";
-import { Leaderboard } from "@/components/Leaderboard";
+import { LeaderboardTile } from "@/components/Leaderboard";
 import { RatingSummary } from "@/components/RatingSummary";
 import { ProfileSocial } from "@/components/ProfileSocial";
 import { FriendsTile } from "@/components/FriendsTile";
@@ -33,6 +33,7 @@ export default function ProfilePage() {
   const [avatarSaving, setAvatarSaving] = useState(false);
   const [avatarMessage, setAvatarMessage] = useState("");
   const [avatarError, setAvatarError] = useState("");
+  const [avatarControlsOpen, setAvatarControlsOpen] = useState(false);
   const [emailNotice, setEmailNotice] = useState("");
   const [emailSending, setEmailSending] = useState(false);
 
@@ -105,6 +106,12 @@ export default function ProfilePage() {
     } finally {
       setAvatarSaving(false);
     }
+  }
+
+  function toggleAvatarControls(event: MouseEvent<HTMLButtonElement>) {
+    const next = !avatarControlsOpen;
+    setAvatarControlsOpen(next);
+    if (!next && event.detail > 0) event.currentTarget.blur();
   }
 
   async function resendVerification() {
@@ -186,8 +193,23 @@ export default function ProfilePage() {
 
   return <div className="kit-shell"><main className="kit-page" id="main-content" tabIndex={-1}>
     <div className="kit-back-row"><Link className="qlc-text-link" href="/">← На главную</Link></div>
-    <header className="kit-profile-header md:!grid-cols-[136px_minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="kit-avatar">{avatarUrl ? <img alt={`Аватар ${user.username}`} src={avatarUrl} /> : <span aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</span>}</div>
+    <header className="kit-profile-header md:!grid-cols-[176px_minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="min-w-0">
+        <div className={`kit-avatar-box${avatarControlsOpen ? " is-open" : ""}`}>
+          <div className="kit-avatar">{avatarUrl ? <img alt={`Аватар ${user.username}`} src={avatarUrl} /> : <span aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</span>}</div>
+          <button aria-controls="profile-avatar-controls" aria-expanded={avatarControlsOpen} aria-label="Действия с аватаркой" className="kit-profile-avatar-trigger" onClick={toggleAvatarControls} type="button" />
+          <div className="kit-profile-avatar-controls" id="profile-avatar-controls">
+            <div className="kit-profile-avatar-actions">
+              <button aria-label={avatarUrl ? "Изменить фото" : "Загрузить фото"} className="kit-profile-avatar-change" disabled={avatarLoading || avatarSaving} onClick={() => avatarInput.current?.click()} type="button">{avatarSaving ? "Сохраняем…" : avatarUrl ? "Изменить" : "Загрузить"}</button>
+              {avatarUrl && <button aria-label="Удалить фото" className="kit-profile-avatar-delete" disabled={avatarSaving} onClick={() => void handleAvatarDelete()} type="button">Удалить</button>}
+            </div>
+          </div>
+        </div>
+        {(avatarError || avatarMessage) && <div className="kit-profile-avatar-feedback">
+          {avatarError && <span className="kit-profile-avatar-error" role="alert">{avatarError}</span>}
+          {avatarMessage && <span className="kit-profile-avatar-success" role="status">{avatarMessage}</span>}
+        </div>}
+      </div>
       <div className="kit-profile-details">
         <div>
           <h1>@{user.username}</h1>
@@ -195,16 +217,6 @@ export default function ProfilePage() {
         </div>
         <RatingSummary key={user.id} userId={user.id} />
         <input ref={avatarInput} accept="image/jpeg,image/png" className="sr-only" onChange={(event) => void handleAvatarChange(event)} tabIndex={-1} type="file" />
-        <div className="kit-profile-avatar-controls">
-          <div className="kit-profile-avatar-actions">
-            <button aria-label={avatarUrl ? "Изменить фото" : "Загрузить фото"} className="kit-profile-avatar-change" disabled={avatarLoading || avatarSaving} onClick={() => avatarInput.current?.click()} type="button">{avatarSaving ? "Сохраняем…" : avatarUrl ? "Изменить" : "Загрузить"}</button>
-            {avatarUrl && <button aria-label="Удалить фото" className="kit-profile-avatar-delete" disabled={avatarSaving} onClick={() => void handleAvatarDelete()} type="button">Удалить</button>}
-          </div>
-          {(avatarError || avatarMessage) && <div className="kit-profile-avatar-feedback">
-            {avatarError && <span className="kit-profile-avatar-error" role="alert">{avatarError}</span>}
-            {avatarMessage && <span className="kit-profile-avatar-success" role="status">{avatarMessage}</span>}
-          </div>}
-        </div>
       </div>
       <ProfileArtEditor key={`${user.id}:${user.username}`} username={user.username} userId={user.id} />
     </header>
@@ -218,6 +230,8 @@ export default function ProfilePage() {
     </Alert>}
     <section aria-label="Сводка профиля" className="kit-profile-tiles">
       {nextLesson && <ContinueLearningTile nextLesson={nextLesson} />}
+      <AchievementsTile key={`achievements:${user.id}`} />
+      <LeaderboardTile key={`leaderboard:${user.id}`} />
       <Link aria-label="Контесты — перейти к соревнованиям" className="kit-profile-tile kit-profile-tile-link" href="/contests">
         <KitIcon className="kit-profile-tile-icon" name="diamond" />
         <span aria-hidden="true" className="kit-profile-tile-value kit-profile-tile-arrow">→</span>
@@ -225,8 +239,6 @@ export default function ProfilePage() {
       </Link>
       <FriendsTile key={`friends:${user.id}`} userId={user.id} />
     </section>
-    <Leaderboard key={`leaderboard:${user.id}`} />
-    <Achievements key={`achievements:${user.id}`} />
     <section className="py-10" id="profile-courses"><div className="kit-program-heading"><h2>Мои курсы</h2><Link className="qlc-text-link text-muted" href="/">Найти новый курс ↗</Link></div>
     {!courseList.length ? <Alert title="Здесь начнётся ваше обучение" tone="neutral"><p>Выберите первый курс. Здесь появятся уроки и прогресс по задачам.</p><ButtonLink className="mt-5" href="/">Выбрать курс →</ButtonLink></Alert> : <div className="kit-profile-courses">{courseList.map(course => {
       const courseNext = getNextLearningLesson([course]);

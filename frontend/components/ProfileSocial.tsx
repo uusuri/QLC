@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { ActivityCalendar } from "@/components/ActivityCalendar";
-import { profileHref } from "@/services/social";
 import { Button, Panel, PanelBody } from "@/components/ui";
 import { getPublicProfile, getUserActivity, updateProfilePrivacy } from "@/services/api";
 import type { UserActivityDto } from "@/types";
@@ -63,16 +61,13 @@ export function ProfileSocial({ user }: { user: { id: number; username: string }
   }
 
   return <div className="kit-social">
-    <Panel className="my-4"><PanelBody className="!p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link className="text-xs text-muted hover:text-acid" href={profileHref(user.username)}>Моя страница ↗</Link>
-        <label className="flex min-h-8 cursor-pointer items-center gap-2 text-xs" title="Скрыть фото, рисунок, статистику и друзей от всех, кроме вас">
-          <input checked={privateProfile ?? false} className="h-3.5 w-3.5 accent-acid" disabled={privateProfile === null || saving} onChange={event => void changePrivacy(event.target.checked)} type="checkbox" />
-          {saving ? "Сохраняем…" : "Закрытый профиль"}
-        </label>
-      </div>
-      {privacyError && <p className="mt-2 text-xs text-[#FF8074]" role="alert">{privacyError}</p>}
-      <div className="mt-2">
+    <Panel className="my-3"><PanelBody className="!p-3">
+      <label className="flex cursor-pointer items-center gap-2 text-xs" title="Скрыть фото, рисунок, статистику и друзей от всех, кроме вас">
+        <input checked={privateProfile ?? false} className="h-3.5 w-3.5 accent-acid" disabled={privateProfile === null || saving} onChange={event => void changePrivacy(event.target.checked)} type="checkbox" />
+        {saving ? "Сохраняем…" : "Закрытый профиль"}
+      </label>
+      {privacyError && <p className="mt-1.5 text-xs text-[#FF8074]" role="alert">{privacyError}</p>}
+      <div className="mt-1.5">
         {activity ? <ActivityCalendar activity={activity} own /> : error ? <div role="alert"><p className="text-xs text-[#FF8074]">{error}</p><Button className="mt-2" onClick={() => setAttempt(value => value + 1)} variant="secondary">Повторить</Button></div> : <p className="py-4 text-xs text-muted" role="status">Загрузка…</p>}
       </div>
     </PanelBody></Panel>

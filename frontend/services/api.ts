@@ -619,8 +619,8 @@ export async function getCourseLearningView(slug: string): Promise<CourseLearnin
 }
 
 // Возвращает урок с задачами только для купившего курс пользователя.
-export async function getLessonForUser(id: number): Promise<LessonLearnResponseDto> {
-  return apiRequest<LessonLearnResponseDto>(`/api/lessons/${id}/learn`, { auth: true });
+export async function getLessonForUser(id: number, signal?: AbortSignal): Promise<LessonLearnResponseDto> {
+  return apiRequest<LessonLearnResponseDto>(`/api/lessons/${id}/learn`, { auth: true, signal });
 }
 
 // Проверяет, купил ли текущий пользователь выбранный курс.
