@@ -19,6 +19,8 @@ test("text preserves whitespace, escapes HTML and is contained on narrow screens
   const editor = renderToStaticMarkup(React.createElement(ProfileArtEditor, { username: "a", userId: 1 }));
   assert.match(editor, /textarea/);
   assert.match(editor, /min-w-0/);
+  assert.match(editor, /resize-none/);
+  assert.doesNotMatch(editor, /resize-y/);
   assert.match(editor, /Очистить/);
 });
 

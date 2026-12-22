@@ -77,7 +77,7 @@ export function ProfileArtEditor({ username, userId }: { username: string; userI
 
   return <div className="col-span-full min-w-0 w-full md:col-span-1">
     <label htmlFor="profile-art-text" className="text-xs text-muted">Текст профиля</label>
-    <textarea id="profile-art-text" className="mt-2 block h-32 w-full min-w-0 resize-y overflow-auto rounded border border-line bg-transparent p-2 font-mono text-sm text-white" wrap="off"
+    <textarea id="profile-art-text" className="mt-2 block h-32 w-full min-w-0 resize-none overflow-auto rounded border border-line bg-transparent p-2 font-mono text-sm text-white" wrap="off"
       value={draft} disabled={!loaded || loading || saving} onChange={event => { setDraft(event.target.value); setError(""); setMessage(""); }} />
     <div className="mt-2 flex flex-wrap gap-3 text-xs">
       <button type="button" className="text-acid disabled:opacity-50" disabled={!loaded || loading || saving || draft === saved} onClick={() => void save()}>Сохранить</button>
