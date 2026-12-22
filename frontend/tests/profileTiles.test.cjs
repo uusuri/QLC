@@ -29,7 +29,7 @@ test("ContinueLearningTile links to the next lesson with play icon, compact titl
   assert.ok(noTaskHtml.includes('href="/lessons/301"'));
 });
 
-test("profile tiles show continue, achievements, leaders, contests and friends and the wide panels are gone", () => {
+test("profile tiles show continue, achievements, leaders, streak, contests and friends and the wide panels are gone", () => {
   const profile = readFileSync(path.join(__dirname, "../app/profile/page.tsx"), "utf8");
   const social = readFileSync(path.join(__dirname, "../components/ProfileSocial.tsx"), "utf8");
   const friendsPage = readFileSync(path.join(__dirname, "../app/friends/page.tsx"), "utf8");
@@ -45,6 +45,7 @@ test("profile tiles show continue, achievements, leaders, contests and friends a
   assert.ok(profile.includes('import { ContinueLearningTile } from "@/components/ContinueLearning";'));
   assert.ok(profile.includes('import { AchievementsTile } from "@/components/AchievementsGrid";'));
   assert.ok(profile.includes('import { LeaderboardTile } from "@/components/Leaderboard";'));
+  assert.ok(profile.includes('import { StreakTile } from "@/components/StreakTile";'));
   assert.ok(!profile.includes('import { Leaderboard } from "@/components/Leaderboard";'), "full leaderboard section import must be removed");
   assert.ok(!profile.includes("<Leaderboard "), "full leaderboard section must be removed from profile");
   assert.ok(!profile.includes("import { Achievements }"), "full achievements section must be removed from profile");
@@ -60,13 +61,16 @@ test("profile tiles show continue, achievements, leaders, contests and friends a
   assert.ok(section.includes("{nextLesson && <ContinueLearningTile nextLesson={nextLesson} />}"));
   assert.ok(section.includes("<AchievementsTile key={`achievements:${user.id}`} />"));
   assert.ok(section.includes("<LeaderboardTile key={`leaderboard:${user.id}`} />"));
+  assert.ok(section.includes("<StreakTile key={`streak:${user.id}`} username={user.username} />"));
   assert.ok(section.includes('href="/contests"'));
   assert.ok(section.includes("Контесты"));
   assert.ok(section.includes("<FriendsTile key={`friends:${user.id}`} userId={user.id} />"));
   assert.ok(section.indexOf("ContinueLearningTile") < section.indexOf("AchievementsTile"));
   assert.ok(section.indexOf("AchievementsTile") < section.indexOf("LeaderboardTile"));
-  assert.ok(section.indexOf("LeaderboardTile") < section.indexOf("Контесты"));
+  assert.ok(section.indexOf("LeaderboardTile") < section.indexOf("StreakTile"));
+  assert.ok(section.indexOf("StreakTile") < section.indexOf("Контесты"));
   assert.ok(section.indexOf("Контесты") < section.indexOf("<FriendsTile"));
+  assert.equal((section.match(/<ContinueLearningTile|<AchievementsTile|<LeaderboardTile|<StreakTile|<Link |<FriendsTile/g) ?? []).length, 6, "profile must render six tiles");
   assert.doesNotMatch(section, />\s*(Курсы|Решено|Прогресс)\s*</, "old statistic tiles must be removed");
 
   assert.ok(friendsPage.includes('"use client"'));
@@ -77,13 +81,13 @@ test("profile tiles show continue, achievements, leaders, contests and friends a
   assert.ok(friendsPage.includes("<FriendsPanel key={user.id} userId={user.id} />"));
   assert.ok(friendsPage.includes('className="kit-shell"'));
 
-  assert.match(css, /\.kit-profile-tiles \{[^}]*grid-template-columns:repeat\(auto-fit,minmax\(150px,180px\)\)[^}]*gap:16px[^}]*margin:32px 0/);
+  assert.match(css, /\.kit-profile-tiles \{[^}]*grid-template-columns:repeat\(auto-fit,minmax\(140px,1fr\)\)[^}]*gap:16px[^}]*margin:32px 0/);
   assert.match(css, /\.kit-profile-tile \{[^}]*aspect-ratio:1\/1/);
   assert.match(css, /\.kit-profile-tile:focus-visible \{[^}]*outline:/);
   assert.match(css, /\.kit-profile-tile-continue-title \{[^}]*-webkit-line-clamp:2[^}]*overflow-wrap:anywhere/);
   assert.match(css, /\.kit-profile-tile-button \{[^}]*appearance:none[^}]*cursor:pointer/);
   assert.match(css, /\.kit-profile-tile-meta \{[^}]*overflow-wrap:anywhere/);
-  assert.match(css, /@media \(max-width:1023px\) \{ \.kit-profile-tiles \{ grid-template-columns:repeat\(auto-fit,minmax\(120px,160px\)\); \} \}/);
+  assert.match(css, /@media \(max-width:1023px\) \{ \.kit-profile-tiles \{ grid-template-columns:repeat\(3,minmax\(0,1fr\)\); \} \}/);
   assert.match(css, /@media \(max-width:767px\) \{[\s\S]*?\.kit-profile-tiles \{ grid-template-columns:repeat\(2,minmax\(0,1fr\)\); gap:16px; max-width:420px; \}/);
   assert.match(css, /\.kit-continue \{/, "shared home continue styles must stay");
 });

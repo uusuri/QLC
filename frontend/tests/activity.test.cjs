@@ -5,7 +5,7 @@ const { test } = require("node:test");
 const React = require("react");
 const { renderToStaticMarkup } = require("react-dom/server");
 const load = require("./load-ts.cjs");
-const { activityWeeks, activityLevel, activityCountLabel, activityDateLabel } = load(path.join(__dirname, "../services/activity.ts"));
+const { activityWeeks, activityLevel, activityCountLabel, activityDateLabel, activityStreak } = load(path.join(__dirname, "../services/activity.ts"));
 const { ActivityCalendar } = load(path.join(__dirname, "../components/ActivityCalendar.tsx"));
 const api = load(path.join(__dirname, "../services/api.ts"));
 
@@ -42,6 +42,64 @@ test("activity colours and labels do not turn invalid or absent data into activi
   assert.equal(activityCountLabel(11), "11 отправок");
   const days = activityWeeks(year("2026-01-01", "2026-01-02", [{ date:"2026-01-01", count:NaN }])).flat().filter(Boolean);
   assert.ok(days.every(day => day.count === 0));
+});
+
+test("activityStreak counts consecutive active days from today or yesterday", () => {
+  const range = (from, to, days) => ({ from, to, timeZone: "Europe/Moscow", totalSubmissions: 0, days });
+  assert.equal(activityStreak(range("2026-12-20", "2026-12-22", [
+    { date: "2026-12-20", count: 1 }, { date: "2026-12-21", count: 2 }, { date: "2026-12-22", count: 3 }
+  ])), 3);
+  assert.equal(activityStreak(range("2026-12-20", "2026-12-22", [
+    { date: "2026-12-20", count: 1 }, { date: "2026-12-21", count: 2 }, { date: "2026-12-22", count: 0 }
+  ])), 2, "yesterday keeps the streak alive while today is still empty");
+  assert.equal(activityStreak(range("2026-12-20", "2026-12-22", [
+    { date: "2026-12-20", count: 5 }, { date: "2026-12-21", count: 0 }
+  ])), 0, "a gap before yesterday breaks the streak");
+  assert.equal(activityStreak(range("2026-12-20", "2026-12-22", [
+    { date: "2026-12-20", count: 5 }, { date: "2026-12-22", count: 1 }
+  ])), 1, "a break on yesterday resets the count");
+  assert.equal(activityStreak(range("2026-12-22", "2026-12-22", [])), 0, "yesterday outside the range does not count");
+  assert.equal(activityStreak(range("2026-12-22", "2026-12-22", [{ date: "2026-12-22", count: 4 }])), 1);
+  assert.equal(activityStreak(range("bad", "2026-12-22", [])), 0);
+});
+
+test("activityStreak ignores duplicates, zeroes, out-of-range days and malformed entries", () => {
+  const data = {
+    from: "2026-01-01",
+    to: "2026-01-03",
+    timeZone: "Europe/Moscow",
+    totalSubmissions: 10,
+    days: [
+      { date: "2026-01-03", count: 0 },
+      { date: "2026-01-03", count: 2 },
+      { date: "2026-01-02", count: 1 },
+      { date: "2026-01-02", count: 0 },
+      { date: "2026-01-01", count: "3" },
+      { date: "2026-01-01", count: NaN },
+      { date: "2026-01-01", count: 4 },
+      { date: "2026-01-04", count: 5 },
+      { date: "2026-02-30", count: 5 },
+      { date: "bad", count: 5 },
+      null,
+      "muck"
+    ]
+  };
+  assert.equal(activityStreak(data), 3);
+  assert.equal(activityStreak({ ...data, days: data.days.filter(day => !day || typeof day !== "object" || day.count <= 0) }), 0);
+});
+
+test("activityStreak crosses year and leap-day boundaries using UTC dates", () => {
+  assert.equal(activityStreak(year("2025-12-30", "2026-01-02", [
+    { date: "2025-12-30", count: 1 },
+    { date: "2025-12-31", count: 1 },
+    { date: "2026-01-01", count: 1 },
+    { date: "2026-01-02", count: 1 }
+  ])), 4);
+  assert.equal(activityStreak(year("2024-02-28", "2024-03-01", [
+    { date: "2024-02-28", count: 1 },
+    { date: "2024-02-29", count: 1 },
+    { date: "2024-03-01", count: 1 }
+  ])), 3);
 });
 
 test("calendar renders accessible labels, one keyboard entry point and counts only actual displayed days", () => {

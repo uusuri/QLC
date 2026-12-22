@@ -90,6 +90,7 @@ function loadProfilePage({ avatar = false } = {}) {
     if (name === "@/components/RatingSummary") return { RatingSummary: empty };
     if (name === "@/components/ProfileSocial") return { ProfileSocial: empty };
     if (name === "@/components/FriendsTile") return { FriendsTile: empty };
+    if (name === "@/components/StreakTile") return { StreakTile: empty };
     if (name === "@/components/ProfileArt") return { ProfileArtEditor: empty };
     if (name === "@/components/PageState") return { PageState: empty };
     if (name === "@/components/ui") return { Alert: empty, ButtonLink: empty, Progress: empty };

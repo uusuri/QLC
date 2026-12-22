@@ -14,6 +14,7 @@ import { LeaderboardTile } from "@/components/Leaderboard";
 import { RatingSummary } from "@/components/RatingSummary";
 import { ProfileSocial } from "@/components/ProfileSocial";
 import { FriendsTile } from "@/components/FriendsTile";
+import { StreakTile } from "@/components/StreakTile";
 import { ProfileArtEditor } from "@/components/ProfileArt";
 import { PageState } from "@/components/PageState";
 import { Alert, ButtonLink, Progress } from "@/components/ui";
@@ -232,6 +233,7 @@ export default function ProfilePage() {
       {nextLesson && <ContinueLearningTile nextLesson={nextLesson} />}
       <AchievementsTile key={`achievements:${user.id}`} />
       <LeaderboardTile key={`leaderboard:${user.id}`} />
+      <StreakTile key={`streak:${user.id}`} username={user.username} />
       <Link aria-label="Контесты — перейти к соревнованиям" className="kit-profile-tile kit-profile-tile-link" href="/contests">
         <KitIcon className="kit-profile-tile-icon" name="diamond" />
         <span aria-hidden="true" className="kit-profile-tile-value kit-profile-tile-arrow">→</span>

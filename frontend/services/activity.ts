@@ -39,6 +39,46 @@ export function activityWeeks(activity: UserActivityDto): (CalendarDay | null)[]
   return Array.from({ length: cells.length / 7 }, (_, week) => cells.slice(week * 7, week * 7 + 7));
 }
 
+function activityDayValue(date: unknown): number | null {
+  if (typeof date !== "string") return null;
+  try {
+    return dateValue(date).getTime();
+  } catch {
+    return null;
+  }
+}
+
+export function activityStreak(activity: UserActivityDto): number {
+  if (!activity || typeof activity !== "object") return 0;
+  const start = activityDayValue(activity.from);
+  const end = activityDayValue(activity.to);
+  if (start === null || end === null || end < start) return 0;
+
+  const active = new Set<number>();
+  if (Array.isArray(activity.days)) {
+    for (const day of activity.days) {
+      if (!day || typeof day !== "object") continue;
+      const value = activityDayValue((day as { date?: unknown }).date);
+      const count = (day as { count?: unknown }).count;
+      if (value === null || value < start || value > end) continue;
+      if (typeof count === "number" && Number.isSafeInteger(count) && count > 0) active.add(value);
+    }
+  }
+
+  const yesterday = end - 86_400_000;
+  let cursor: number;
+  if (active.has(end)) cursor = end;
+  else if (yesterday >= start && active.has(yesterday)) cursor = yesterday;
+  else return 0;
+
+  let streak = 0;
+  while (cursor >= start && active.has(cursor)) {
+    streak += 1;
+    cursor -= 86_400_000;
+  }
+  return streak;
+}
+
 export function activityMonthLabel(week: (CalendarDay | null)[], index: number): string {
   const day = week.find(value => value && (index === 0 || value.date.endsWith("-01")));
   return day ? new Intl.DateTimeFormat("ru-RU", { month: "short", timeZone: "UTC" }).format(dateValue(day.date)).replace(".", "") : "";
